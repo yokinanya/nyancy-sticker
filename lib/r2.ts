@@ -7,7 +7,6 @@ export {
   keyFromUrl,
   presignedPutObjectUrl,
   publicUrlFor,
-  r2Config,
   remove,
   upload,
   uploadWebp,

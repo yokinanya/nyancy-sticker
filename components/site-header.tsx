@@ -35,6 +35,7 @@ export async function SiteHeader() {
                 image: user.image ?? null,
                 role: user.role,
                 githubLogin: user.githubLogin ?? null,
+                catnookLogin: user.catnookLogin ?? null,
               }}
               logoutAction={logoutAction}
             />

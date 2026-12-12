@@ -10,8 +10,8 @@ import {
   type StickerDownloadFile,
 } from "@/lib/batch-download";
 import { db } from "@/lib/db";
+import { getStickerMediaHosts } from "@/lib/sticker-media-url";
 
-const ALLOWED_HOST = process.env.R2_PUBLIC_HOST;
 const require = createRequire(import.meta.url);
 const { ZipArchive } = require("archiver") as ArchiverModule;
 
@@ -26,9 +26,7 @@ interface ArchiverModule {
 }
 
 export async function POST(request: Request) {
-  if (!ALLOWED_HOST) {
-    return NextResponse.json({ error: "R2_PUBLIC_HOST 未配置" }, { status: 500 });
-  }
+  const hosts = getStickerMediaHosts();
 
   const ids = await readRequestIds(request);
   if (!ids.ok) return NextResponse.json({ error: ids.error }, { status: 400 });
@@ -39,7 +37,7 @@ export async function POST(request: Request) {
   }
 
   const files = await Promise.all(
-    selected.map((sticker) => fetchStickerDownloadFile(sticker, ALLOWED_HOST)),
+    selected.map((sticker) => fetchStickerDownloadFile(sticker, hosts)),
   );
   return zipResponse(files);
 }

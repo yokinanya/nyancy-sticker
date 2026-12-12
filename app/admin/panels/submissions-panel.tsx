@@ -11,8 +11,10 @@ import type {
   SubmissionReviewItem,
 } from "@/lib/types";
 import type { SimilarSticker } from "@/lib/similarity-groups";
+import { requireEditor } from "@/lib/auth-helpers";
 
 export async function SubmissionsPanel() {
+  await requireEditor();
   const [pending, categories, characters] = await Promise.all([
     listPendingSubmissions(),
     listCachedCategories(),
@@ -51,6 +53,7 @@ function listPendingSubmissions() {
       width: stickers.width,
       height: stickers.height,
       visualHashV2: stickers.visualHashV2,
+      visualHashV3: stickers.visualHashV3,
       categoryId: stickers.categoryId,
       tags: stickers.tags,
       submittedAt: stickers.submittedAt,

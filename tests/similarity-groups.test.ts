@@ -3,7 +3,7 @@ import test from "node:test";
 import { buildDuplicateGroups, findSimilarRows } from "../lib/similarity-groups";
 import type { SimilarityRow } from "../lib/similarity-groups";
 
-test("buildDuplicateGroups merges transitive similar stickers", () => {
+test("buildDuplicateGroups groups stickers that all match directly", () => {
   const groups = buildDuplicateGroups([
     row("a", fingerprint("0000000000000000")),
     row("b", fingerprint("0000000000000001")),
@@ -16,6 +16,27 @@ test("buildDuplicateGroups merges transitive similar stickers", () => {
     groups[0].stickers.map((sticker) => sticker.id).sort(),
     ["a", "b", "c"],
   );
+});
+
+test("buildDuplicateGroups preserves direct matches without grouping indirect matches", () => {
+  const groups = buildDuplicateGroups([
+    row("a", fingerprint("0000000000000000")),
+    row("b", fingerprint("00000000000000ff")),
+    row("c", fingerprint("000000000000ffff")),
+  ]);
+
+  assert.deepEqual(groups.map((group) => group.stickers.map(({ id }) => id).sort()),
+    [["a", "b"], ["b", "c"]]);
+});
+
+test("buildDuplicateGroups does not reconnect a keep-both pair through a third sticker", () => {
+  const hash = fingerprint("0000000000000000");
+  const groups = buildDuplicateGroups([row("a", hash), row("b", hash), row("c", hash)], {
+    ignoredPairs: new Set(["a\0c"]),
+  });
+
+  assert.deepEqual(groups.map((group) => group.stickers.map(({ id }) => id).sort()),
+    [["a", "b"], ["b", "c"]]);
 });
 
 test("buildDuplicateGroups returns no groups for distant stickers", () => {

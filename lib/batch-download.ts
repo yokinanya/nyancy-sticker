@@ -1,4 +1,5 @@
 import type { StickerExt } from "@/lib/types";
+import { stickerDownloadOrigin, type MediaHosts } from "./sticker-media-url";
 
 const SAFE_NAME_PATTERN = /[^a-zA-Z0-9\u4e00-\u9fa5._-]+/g;
 const EDGE_DOTS_PATTERN = /^[.\s_-]+|[.\s_-]+$/g;
@@ -42,10 +43,12 @@ export function filenameForBatchSticker(sticker: Pick<DownloadableSticker, "id" 
 
 export async function fetchStickerDownloadFile(
   sticker: DownloadableSticker,
-  allowedHost: string,
+  hosts: MediaHosts,
 ): Promise<StickerDownloadFile> {
-  const url = parseAllowedStickerUrl(sticker.src, allowedHost);
-  const response = await fetch(url);
+  const target = new URL(sticker.src);
+  const url = stickerDownloadOrigin(target, hosts);
+  if (!url) throw new Error(`贴纸来源不允许：${target.hostname}`);
+  const response = await fetch(url, { redirect: "error" });
   if (!response.ok) throw new Error(`贴纸下载失败：${sticker.id} upstream ${response.status}`);
   return {
     filename: filenameForBatchSticker(sticker),
@@ -62,12 +65,6 @@ function assertStickerId(value: unknown): string {
 
 function sanitizeFilenamePart(value: string): string {
   return value.replace(SAFE_NAME_PATTERN, "_").replace(EDGE_DOTS_PATTERN, "").slice(0, 80);
-}
-
-function parseAllowedStickerUrl(src: string, allowedHost: string): string {
-  const url = new URL(src);
-  if (url.hostname !== allowedHost) throw new Error(`贴纸来源不允许：${url.hostname}`);
-  return url.toString();
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

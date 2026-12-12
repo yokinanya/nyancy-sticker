@@ -92,7 +92,7 @@ async function uploadOne(options: UploadOneOptions): Promise<void> {
 
 async function presignUpload(options: UploadOneOptions): Promise<void> {
   const presigned = await requestPresignedUpload(options);
-  await putFileToR2({
+  await putFileToBucket({
     file: options.item.file,
     presigned,
     onProgress: options.onProgress,
@@ -146,7 +146,7 @@ async function requestPresignedUpload(
   };
 }
 
-function putFileToR2(options: {
+function putFileToBucket(options: {
   readonly file: File;
   readonly presigned: PresignSuccess;
   readonly onProgress: (progress: number) => void;
@@ -160,9 +160,9 @@ function putFileToR2(options: {
     xhr.upload.onprogress = (event) => reportProgress(event, options.onProgress);
     xhr.onload = () => {
       if (isSuccessfulStatus(xhr.status)) resolve();
-      else reject(new Error(`R2 上传失败：HTTP ${xhr.status}`));
+      else reject(new Error(`直传失败：HTTP ${xhr.status}`));
     };
-    xhr.onerror = () => reject(new Error("R2 上传网络错误"));
+    xhr.onerror = () => reject(new Error("直传时网络连接失败。"));
     xhr.send(options.file);
   });
 }

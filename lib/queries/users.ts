@@ -1,6 +1,7 @@
 import { asc, count, desc } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/drizzle/schema";
+import { effectiveUserRole, listedAdmin } from "@/lib/admin-seeds";
 
 export type Role = "user" | "editor" | "admin";
 
@@ -10,6 +11,8 @@ export interface AdminUserRow {
   email: string | null;
   image: string | null;
   githubLogin: string | null;
+  catnookLogin: string | null;
+  seedAdmin: boolean;
   role: Role;
   createdAt: Date;
 }
@@ -35,7 +38,9 @@ export async function listUsersPaginated(opts: {
         email: users.email,
         image: users.image,
         githubLogin: users.githubLogin,
-        role: users.role,
+        catnookLogin: users.catnookLogin,
+        seedAdmin: listedAdmin,
+        role: effectiveUserRole,
         createdAt: users.createdAt,
       })
       .from(users)
@@ -50,10 +55,8 @@ export async function listUsersPaginated(opts: {
 }
 
 export async function countByRole(): Promise<Record<Role, number>> {
-  const rows = await db
-    .select({ role: users.role, c: count() })
-    .from(users)
-    .groupBy(users.role);
+  const roles = db.select({ role: effectiveUserRole.as("effective_role") }).from(users).as("user_roles");
+  const rows = await db.select({ role: roles.role, c: count() }).from(roles).groupBy(roles.role);
   const result: Record<Role, number> = { user: 0, editor: 0, admin: 0 };
   rows.forEach((r) => {
     result[r.role] = Number(r.c);

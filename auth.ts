@@ -1,69 +1,70 @@
-import NextAuth from "next-auth";
-import GitHub from "next-auth/providers/github";
+import NextAuth, { type NextAuthConfig, type Profile } from "next-auth";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { users } from "@/drizzle/schema";
+import { accounts, sessions, users, verificationTokens } from "@/drizzle/schema";
+import { getCatNookProvider } from "@/lib/catnook-provider";
+import { githubProvider } from "@/lib/github-provider";
+import { readVerifiedEmail } from "@/lib/oauth-identity";
+import { createSharedAccountAdapter, findUserByNormalizedEmail } from "@/lib/shared-account-adapter";
+import { readSessionUser, syncSessionUser } from "@/lib/session-user";
 
-const adminLogins = (process.env.ADMIN_GITHUB_LOGINS ?? "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+export const catNookProvider = getCatNookProvider(process.env);
 
-interface GitHubProfile {
-  login?: unknown;
-}
-
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  adapter: DrizzleAdapter(db),
-  providers: [GitHub],
-  session: { strategy: "jwt" },
-  pages: { signIn: "/login" },
-  callbacks: {
-    async signIn({ user, profile }) {
-      const login = readGitHubLogin(profile);
-      if (!user.id) throw new Error("GitHub 登录缺少用户 id，无法写入用户资料。");
-      const patch: { githubLogin: string; role?: "user" | "admin" } = { githubLogin: login };
-      // 仅当 ADMIN_GITHUB_LOGINS 非空时启用强制对齐，避免误清环境变量导致全员降级。
-      if (adminLogins.length > 0) {
-        if (adminLogins.includes(login)) {
-          patch.role = "admin";
-        } else {
-          const current = await db.query.users.findFirst({
-            where: eq(users.id, user.id),
-          });
-          if (current?.role === "admin") patch.role = "user";
-        }
-      }
-      await db.update(users).set(patch).where(eq(users.id, user.id));
-      return true;
-    },
-    async jwt({ token, user }) {
-      if (user?.id) {
-        const dbUser = await db.query.users.findFirst({
-          where: eq(users.id, user.id),
-        });
-        if (dbUser) {
-          token.id = dbUser.id;
-          token.role = dbUser.role;
-          token.githubLogin = dbUser.githubLogin;
-        }
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (token.id) session.user.id = token.id;
-      session.user.role = token.role ?? "user";
-      session.user.githubLogin = token.githubLogin ?? null;
-      return session;
-    },
-  },
+const adapter = DrizzleAdapter(db, {
+  usersTable: users,
+  accountsTable: accounts,
+  sessionsTable: sessions,
+  verificationTokensTable: verificationTokens,
 });
 
-function readGitHubLogin(profile: unknown): string {
-  const login = (profile as GitHubProfile | undefined)?.login;
+export const { handlers, auth, signIn, signOut } = NextAuth(createAuthConfig);
+
+function createAuthConfig(): NextAuthConfig {
+  let verifiedEmail: string | null = null;
+  return {
+    adapter: createSharedAccountAdapter(db, adapter, () => verifiedEmail),
+    providers: catNookProvider ? [githubProvider, catNookProvider] : [githubProvider],
+    session: { strategy: "jwt" },
+    pages: { signIn: "/login", error: "/login" },
+    callbacks: {
+      async signIn({ profile, account }) {
+        if (!account) throw new Error("登录响应缺少渠道账号。");
+        readProviderLogin(account.provider, profile);
+        verifiedEmail = readVerifiedEmail(profile);
+        if (await adapter.getUserByAccount?.(account)) return true;
+        if (!verifiedEmail) return "/login?error=VerifiedEmailRequired";
+        const existing = await findUserByNormalizedEmail(db, verifiedEmail);
+        return existing && !existing.emailVerified ? "/login?error=VerifyExistingEmail" : true;
+      },
+      async jwt({ token, user, account, profile }) {
+        const userId = user?.id ?? token.id ?? token.sub;
+        if (!userId) return null;
+
+        const dbUser = account ? await syncSessionUser(db, userId, {
+          provider: account.provider,
+          login: readProviderLogin(account.provider, profile),
+          email: verifiedEmail,
+        }) : await readSessionUser(db, userId);
+        if (!dbUser) return null;
+
+        const { image, ...identity } = dbUser;
+        return { ...token, ...identity, picture: image };
+      },
+      async session({ session, token }) {
+        if (token.id) session.user.id = token.id;
+        session.user.role = token.role ?? "user";
+        session.user.githubLogin = token.githubLogin ?? null;
+        session.user.catnookLogin = token.catnookLogin ?? null;
+        return session;
+      },
+    },
+  };
+}
+
+function readProviderLogin(provider: string, profile: Profile | undefined) {
+  const login = provider === "github" ? profile?.login : profile?.preferred_username;
   if (typeof login !== "string" || login.trim() === "") {
-    throw new Error("GitHub 登录响应缺少 login，无法写入 githubLogin。");
+    throw new Error(`${provider} 登录响应缺少用户名。`);
   }
   return login;
 }

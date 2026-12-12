@@ -14,7 +14,6 @@ interface Props {
   readonly pageCount: number;
   readonly total: number;
   readonly currentUserId: string;
-  readonly seedAdmins: readonly string[];
 }
 
 export function UsersTable(props: Props) {
@@ -66,7 +65,7 @@ function UsersMobileList(props: UserListProps) {
     <div className="mobile-card-list">
       {props.items.length === 0 ? <EmptyUsers panel /> : props.items.map((user) => (
         <UserMobileCard key={user.id} user={user} currentUserId={props.currentUserId}
-          seedAdmins={props.seedAdmins} pending={props.pending} onChangeRole={props.submitRole} />
+          pending={props.pending} onChangeRole={props.submitRole} />
       ))}
     </div>
   );
@@ -77,12 +76,12 @@ function UsersDesktopTable(props: UserListProps) {
     <div className="desktop-table-wrap overflow-x-auto rounded-lg border border-default-200 bg-content1">
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead className="border-b border-default-200 text-xs text-default-500">
-          <tr><th className="p-3">用户</th><th className="p-3">GitHub</th><th className="p-3">注册时间</th><th className="p-3">当前角色</th><th className="p-3">修改角色</th></tr>
+          <tr><th className="p-3">用户</th><th className="p-3">登录账号</th><th className="p-3">注册时间</th><th className="p-3">当前角色</th><th className="p-3">修改角色</th></tr>
         </thead>
         <tbody>
           {props.items.length === 0 ? <EmptyUsers /> : props.items.map((user) => (
             <UserDesktopRow key={user.id} user={user} currentUserId={props.currentUserId}
-              seedAdmins={props.seedAdmins} pending={props.pending} onChangeRole={props.submitRole} />
+              pending={props.pending} onChangeRole={props.submitRole} />
           ))}
         </tbody>
       </table>
@@ -91,11 +90,11 @@ function UsersDesktopTable(props: UserListProps) {
 }
 
 function UserDesktopRow(props: UserCardProps) {
-  const reason = roleLockReason(props.user, props.currentUserId, props.seedAdmins);
+  const reason = roleLockReason(props.user, props.currentUserId);
   return (
     <tr className="motion-list-item border-b border-default-100 last:border-0 hover:bg-default-50 dark:hover:bg-default-100/5">
       <td className="p-3"><UserIdentity user={props.user} compact={false} /></td>
-      <td className="p-3 text-xs"><GithubLogin login={props.user.githubLogin} /></td>
+      <td className="p-3"><ProviderLogins user={props.user} /></td>
       <td className="p-3 text-xs text-default-500">{new Date(props.user.createdAt).toLocaleString("zh-CN")}</td>
       <td className="p-3"><RoleChip role={props.user.role} /></td>
       <td className="p-3"><RoleControl user={props.user} pending={props.pending} reason={reason} onChangeRole={props.onChangeRole} /></td>
@@ -106,13 +105,12 @@ function UserDesktopRow(props: UserCardProps) {
 interface UserCardProps {
   readonly user: AdminUserRow;
   readonly currentUserId: string;
-  readonly seedAdmins: readonly string[];
   readonly pending: boolean;
   readonly onChangeRole: (userId: string, role: Role) => void;
 }
 
 function UserMobileCard(props: UserCardProps) {
-  const reason = roleLockReason(props.user, props.currentUserId, props.seedAdmins);
+  const reason = roleLockReason(props.user, props.currentUserId);
   return (
     <article className="motion-list-item admin-panel p-3">
       <div className="flex items-start gap-3">
@@ -130,7 +128,7 @@ function UserIdentity({ compact, user }: { readonly compact: boolean; readonly u
   return (
     <><UserAvatar user={user} compact={compact} /><div className="min-w-0 flex-1">
       <div className="truncate font-medium">{user.name ?? "（未填名字）"}</div>
-      {compact ? <div className="mt-1 text-xs text-default-500"><GithubLogin login={user.githubLogin} compact /> · {new Date(user.createdAt).toLocaleDateString("zh-CN")}</div> : null}
+      {compact ? <div className="mt-1 text-xs text-default-500">{new Date(user.createdAt).toLocaleDateString("zh-CN")}<ProviderLogins user={user} /></div> : null}
       {user.email ? <div className="truncate text-xs text-default-400">{user.email}</div> : null}
     </div></>
   );
@@ -169,12 +167,16 @@ function EmptyUsers({ panel = false }: { readonly panel?: boolean }) {
   return <tr><td colSpan={5} className="p-6 text-center text-default-400">暂无用户。</td></tr>;
 }
 
-function roleLockReason(user: AdminUserRow, currentUserId: string, seedAdmins: readonly string[]) {
+function roleLockReason(user: AdminUserRow, currentUserId: string) {
   if (user.id === currentUserId) return "不能修改自己";
-  return user.githubLogin && seedAdmins.includes(user.githubLogin) ? "受环境变量保护" : null;
+  return user.seedAdmin ? "受环境变量保护" : null;
 }
 
-function GithubLogin({ login, compact = false }: { readonly login: string | null; readonly compact?: boolean }) {
-  if (login) return <span>@{login}</span>;
-  return <span className="text-warning">{compact ? "未写入 GitHub login" : "未写入 GitHub login，重新 GitHub 登录后会补写"}</span>;
+function ProviderLogins({ user }: { readonly user: AdminUserRow }) {
+  return (
+    <div className="text-xs text-default-500">
+      {user.githubLogin && <div>GitHub @{user.githubLogin}</div>}
+      {user.catnookLogin && <div>CatNook {user.catnookLogin}</div>}
+    </div>
+  );
 }

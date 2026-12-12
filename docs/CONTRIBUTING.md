@@ -75,7 +75,7 @@ pnpm build
 - `editor`：管理员，可以进入后台审核投稿、管理分类、标签和贴纸。
 - `admin`：超级管理员，可以额外管理用户角色。
 
-`ADMIN_GITHUB_LOGINS` 用逗号分隔 GitHub login。列表里的用户登录时会被强制设为 `admin`；普通 `editor` 建议在后台用户管理里手动设置。
+`ADMIN_EMAILS` 用逗号分隔邮箱。名单匹配站内已验证邮箱，赋予 `admin` 权限；普通 `editor` 由超管在后台设置。
 
 ## 投稿审核
 
@@ -141,15 +141,17 @@ DATABASE_URL_UNPOOLED=
 AUTH_SECRET=
 AUTH_GITHUB_ID=
 AUTH_GITHUB_SECRET=
-ADMIN_GITHUB_LOGINS=
-R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET=nyancy-stickers
-R2_PUBLIC_HOST=s3.yokina.moe
-NEXT_PUBLIC_R2_HOST=s3.yokina.moe
+ADMIN_EMAILS=
+STORAGE_PROVIDER=cos
+STORAGE_BUCKET=
+STORAGE_REGION=
+STORAGE_ACCESS_KEY_ID=
+STORAGE_SECRET_ACCESS_KEY=
+STORAGE_KEY_PREFIX=nyancy-sticker
+STORAGE_COS_ORIGIN_PROTECTION=false
+NEXT_PUBLIC_STICKER_CDN_HOST=
 NEXT_SERVER_ACTION_BODY_SIZE_LIMIT=100mb
-R2_PROXY_URL=
+STORAGE_PROXY_URL=
 AI_GATEWAY_API_KEY=
 VERCEL_IMAGE_RENAME_MODEL=anthropic/claude-sonnet-4.6
 ```
@@ -160,9 +162,9 @@ VERCEL_IMAGE_RENAME_MODEL=anthropic/claude-sonnet-4.6
 - `DATABASE_URL_UNPOOLED` 是 Drizzle migration 使用的直连。
 - `AUTH_SECRET` 可用 `openssl rand -base64 32` 生成。
 - `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET` 来自 GitHub OAuth App。
-- `R2_*` 用于上传图片到 Cloudflare R2。
-- `NEXT_PUBLIC_R2_HOST` 用于 Next Image 远程图片白名单。
-- `R2_PROXY_URL` 仅本地访问 R2 需要代理时填写，生产环境留空。
+- `STORAGE_KEY_PREFIX` 设置项目在共享桶中的子目录。
+- `NEXT_PUBLIC_STICKER_CDN_HOST` 是图片公网域名，填写纯主机名。
+- `STORAGE_PROXY_URL` 仅在本地访问对象存储需要代理时填写。
 - `AI_GATEWAY_API_KEY` 仅维护脚本 `pnpm rename:stickers` 需要，来自 Vercel AI Gateway。
 - `VERCEL_IMAGE_RENAME_MODEL` 控制本地图片改名脚本使用的多模态模型。
 
@@ -265,7 +267,7 @@ public/                 静态资源和 PWA 图标
 # 发布注意事项
 
 - 在 Vercel 配置 `.env.example` 中列出的必要环境变量。
-- 生产环境不要设置 `R2_PROXY_URL`。
+- 生产环境直连对象存储时，将 `STORAGE_PROXY_URL` 留空。
 - `NEXTAUTH_URL` 设置为生产域名。
 - GitHub OAuth App 中追加生产 callback URL。
 - 首次部署后执行一次 `pnpm db:migrate`。

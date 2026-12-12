@@ -7,7 +7,7 @@ import {
   NetworkOnly,
   Serwist,
 } from "serwist";
-import { resolveR2PublicHost } from "@/lib/r2-public-host";
+import { resolveStickerCdnHost } from "@/lib/sticker-cdn-host";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -17,8 +17,10 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-const R2_HOST = resolveR2PublicHost(process.env.NEXT_PUBLIC_R2_HOST);
-const PREVIEW_CACHE_NAME = "r2-previews-v2";
+const stickerHost = resolveStickerCdnHost(process.env.NEXT_PUBLIC_STICKER_CDN_HOST);
+const keyPrefix = process.env.NEXT_PUBLIC_STICKER_KEY_PREFIX;
+const previewPath = keyPrefix ? `/${keyPrefix}/previews/` : "/previews/";
+const PREVIEW_CACHE_NAME = "sticker-previews-v3";
 const SECONDS_PER_DAY = 60 * 60 * 24;
 const PREVIEW_CACHE_MAX_ENTRIES = 80;
 const PREVIEW_CACHE_MAX_AGE_DAYS = 3;
@@ -27,6 +29,7 @@ const PREVIEW_CACHE_MAX_AGE_SECONDS =
 const DEPRECATED_CACHES = [
   "r2-stickers-v1",
   "r2-previews-v1",
+  "r2-previews-v2",
   "next-image-v1",
   "next-image",
   "static-image-assets",
@@ -56,10 +59,10 @@ const dynamicPaths: RuntimeCaching = {
   handler: new NetworkOnly(),
 };
 
-const r2Previews: RuntimeCaching = {
+const stickerPreviews: RuntimeCaching = {
   matcher: ({ url }) =>
-    url.hostname === R2_HOST &&
-    url.pathname.startsWith("/previews/") &&
+    url.hostname === stickerHost &&
+    url.pathname.startsWith(previewPath) &&
     /\.(webp|gif)$/i.test(url.pathname),
   handler: new CacheFirst({
     cacheName: PREVIEW_CACHE_NAME,
@@ -74,18 +77,18 @@ const r2Previews: RuntimeCaching = {
   }),
 };
 
-const r2Originals: RuntimeCaching = {
+const stickerOriginals: RuntimeCaching = {
   matcher: ({ url }) =>
-    url.hostname === R2_HOST &&
-    !url.pathname.startsWith("/previews/") &&
+    url.hostname === stickerHost &&
+    !url.pathname.startsWith(previewPath) &&
     /\.(png|webp|jpe?g|gif|avif)$/i.test(url.pathname),
   handler: new NetworkOnly(),
 };
 
 const runtimeCaching: RuntimeCaching[] = [
   dynamicPaths,
-  r2Previews,
-  r2Originals,
+  stickerPreviews,
+  stickerOriginals,
 ];
 
 const serwist = new Serwist({

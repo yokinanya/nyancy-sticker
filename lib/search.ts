@@ -1,5 +1,3 @@
-"use client";
-
 import Fuse from "fuse.js";
 import type { Sticker } from "./types";
 

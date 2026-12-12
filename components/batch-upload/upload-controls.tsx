@@ -7,7 +7,7 @@ import type { Category, CharacterRef } from "@/lib/types";
 import type { UploadMode } from "./types";
 
 const UPLOAD_MODE_OPTIONS = [
-  { value: "direct", label: "R2 直传" },
+  { value: "direct", label: "存储桶直传" },
   { value: "server", label: "服务器中转" },
 ] as const;
 

@@ -85,6 +85,27 @@
       "when": 1779600500000,
       "tag": "0011_active_visual_hash_v2_check",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796995200000,
+      "tag": "0012_shared_oauth_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796995200001,
+      "tag": "0013_visual_hash_v3",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797050756000,
+      "tag": "0014_cos_media_urls",
+      "breakpoints": true
     }
   ]
 }

@@ -28,9 +28,10 @@ export const users = pgTable("user", {
   emailVerified: timestamp("emailVerified", { mode: "date" }),
   image: text("image"),
   githubLogin: text("githubLogin").unique(),
+  catnookLogin: text("catnookLogin"),
   role: userRole("role").notNull().default("user"),
   createdAt: timestamp("createdAt", { mode: "date", withTimezone: true }).notNull().defaultNow(),
-});
+}, (user) => [uniqueIndex("user_normalized_email_idx").on(sql`lower(btrim(${user.email}))`)]);
 
 export const accounts = pgTable(
   "account",
@@ -49,7 +50,10 @@ export const accounts = pgTable(
     id_token: text("id_token"),
     session_state: text("session_state"),
   },
-  (account) => [primaryKey({ columns: [account.provider, account.providerAccountId] })],
+  (account) => [
+    primaryKey({ columns: [account.provider, account.providerAccountId] }),
+    uniqueIndex("account_user_provider_idx").on(account.userId, account.provider),
+  ],
 );
 
 export const sessions = pgTable("session", {
@@ -114,6 +118,7 @@ export const stickers = pgTable(
     hash: text("hash").notNull(),
     visualHash: text("visualHash"),
     visualHashV2: text("visualHashV2"),
+    visualHashV3: text("visualHashV3"),
     categoryId: text("categoryId")
       .notNull()
       .references(() => categories.id, { onDelete: "restrict" }),

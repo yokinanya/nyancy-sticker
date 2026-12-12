@@ -10,7 +10,11 @@ export async function POST(request: Request) {
     const input = await readCompleteInput(request);
     assertOwnedTempKey(input.key, session.user.id);
 
-    const uploaded = await uploadStickerObject(input.key, input.fileName, input.category);
+    const uploaded = await uploadStickerObject({
+      key: input.key,
+      fileName: input.fileName,
+      categoryId: input.category,
+    });
 
     try {
       await insertApprovedSticker({ ...input, uploaded, userId: session.user.id });

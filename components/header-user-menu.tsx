@@ -11,6 +11,7 @@ interface Props {
     image: string | null;
     role: "user" | "editor" | "admin";
     githubLogin: string | null;
+    catnookLogin: string | null;
   };
   logoutAction: () => Promise<void>;
 }
@@ -55,12 +56,14 @@ export function HeaderUserMenu({ user, logoutAction }: Props) {
       {open ? (
         <div className="motion-popover solid-menu-surface absolute right-0 z-50 mt-2 w-44">
           <div className="border-b border-default-100 px-3 py-2 text-xs text-default-500">
-            {user.githubLogin ? `@${user.githubLogin}` : user.name}
+            {user.name}
             {user.role === "admin" ? (
               <span className="ml-1 rounded bg-primary/10 px-1 text-[10px] text-primary">超管</span>
             ) : user.role === "editor" ? (
               <span className="ml-1 rounded bg-secondary/10 px-1 text-[10px] text-secondary">管理员</span>
             ) : null}
+            {user.githubLogin && <div className="mt-1 break-words">GitHub @{user.githubLogin}</div>}
+            {user.catnookLogin && <div className="mt-1 break-words">CatNook {user.catnookLogin}</div>}
           </div>
           <MenuLink href="/submit" label="投稿表情包" onClick={() => setOpen(false)} />
           {user.role === "admin" || user.role === "editor" ? (

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import withSerwistInit, { type PluginOptions } from "@serwist/next";
-import { resolveR2PublicHost } from "./lib/r2-public-host";
+import { resolveStickerCdnHost } from "./lib/sticker-cdn-host";
+import { storageKeyPrefix } from "./lib/storage-config";
 
 const emptyPrecacheManifest: NonNullable<
   PluginOptions["manifestTransforms"]
@@ -22,7 +23,8 @@ const serverActionBodySizeLimit = (
   process.env.NEXT_SERVER_ACTION_BODY_SIZE_LIMIT ?? "100mb"
 ) as ServerActionsConfig["bodySizeLimit"];
 
-const r2PublicHost = resolveR2PublicHost(process.env.NEXT_PUBLIC_R2_HOST);
+const stickerCdnHost = resolveStickerCdnHost(process.env.NEXT_PUBLIC_STICKER_CDN_HOST);
+const stickerKeyPrefix = storageKeyPrefix(process.env);
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -30,7 +32,8 @@ const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
   env: {
-    NEXT_PUBLIC_R2_HOST: r2PublicHost,
+    NEXT_PUBLIC_STICKER_CDN_HOST: stickerCdnHost ?? "",
+    NEXT_PUBLIC_STICKER_KEY_PREFIX: stickerKeyPrefix ?? "",
   },
   experimental: {
     serverActions: {
@@ -38,12 +41,7 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: r2PublicHost,
-      },
-    ],
+    remotePatterns: stickerCdnHost ? [{ protocol: "https", hostname: stickerCdnHost }] : [],
     minimumCacheTTL: 31536000,
     formats: ["image/webp"],
   },

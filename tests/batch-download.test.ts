@@ -1,11 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  fetchStickerDownloadFile,
   filenameForBatchSticker,
   orderDownloadableStickers,
   validateBatchDownloadIds,
   type DownloadableSticker,
 } from "../lib/batch-download";
+
+test("batch downloads read stored COS addresses through the configured image domain", async (context) => {
+  const hosts = { cdnHost: "img.example.test", keyPrefix: "nyancy-sticker", cosOriginalImage: true };
+  const urls: string[] = [];
+  context.mock.method(globalThis, "fetch", async (url: URL) => {
+    urls.push(String(url));
+    return new Response("test image");
+  });
+  const src = "https://img.example.test/nyancy-sticker/stickers/folder/a.jpg?ci-process=originImage";
+  const result = await fetchStickerDownloadFile(sticker({ src }), hosts);
+  assert.equal(result.body.toString(), "test image");
+  assert.deepEqual(urls, [src]);
+  await assert.rejects(fetchStickerDownloadFile(sticker({ src: "https://evil.test/stickers/folder/a.jpg" }), hosts),
+    /来源不允许/);
+  assert.equal(urls.length, 1);
+});
 
 test("filenameForBatchSticker keeps safe names and extensions", () => {
   assert.equal(

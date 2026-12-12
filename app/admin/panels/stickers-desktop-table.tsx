@@ -163,7 +163,7 @@ function SubmitterHeader({ filters, onApplyFilter, onSort, sort }: HeaderProps) 
       {(close) => (
         <TextFilterContent
           filterKey="submitter"
-          label="GitHub / 昵称 / 用户 ID"
+          label="GitHub / CatNook / 昵称 / 用户 ID"
           value={filters.submitter}
           onApply={(updates) => applyAndClose(updates, onApplyFilter, close)}
         />

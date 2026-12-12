@@ -3,6 +3,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { stickers } from "@/drizzle/schema";
 import type { UploadedSticker } from "@/lib/upload";
+export { isDuplicateStickerError } from "@/lib/sticker-conflict";
 
 export interface StickerRecordInput {
   category: string;
@@ -24,6 +25,7 @@ export async function insertPendingSticker(input: StickerRecordInput): Promise<v
     hash: input.uploaded.hash,
     visualHash: input.uploaded.visualHash,
     visualHashV2: input.uploaded.visualHashV2,
+    visualHashV3: input.uploaded.visualHashV3,
     categoryId: input.category,
     tags: splitTags(input.tags),
     status: "pending",
@@ -43,6 +45,7 @@ export async function insertApprovedSticker(input: StickerRecordInput): Promise<
     hash: input.uploaded.hash,
     visualHash: input.uploaded.visualHash,
     visualHashV2: input.uploaded.visualHashV2,
+    visualHashV3: input.uploaded.visualHashV3,
     categoryId: input.category,
     tags: splitTags(input.tags),
     status: "approved",
@@ -50,10 +53,6 @@ export async function insertApprovedSticker(input: StickerRecordInput): Promise<
     approvedById: input.userId,
     approvedAt: new Date(),
   });
-}
-
-export function isDuplicateStickerError(error: unknown): boolean {
-  return error instanceof Error && /sticker_hash_active_idx|duplicate key/i.test(error.message);
 }
 
 function splitTags(value: string): string[] {

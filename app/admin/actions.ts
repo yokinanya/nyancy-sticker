@@ -135,6 +135,7 @@ export async function uploadStickers(formData: FormData): Promise<void> {
         hash: uploaded.hash,
         visualHash: uploaded.visualHash,
         visualHashV2: uploaded.visualHashV2,
+        visualHashV3: uploaded.visualHashV3,
         categoryId: category,
         tags,
         status: "approved",

@@ -6,7 +6,7 @@ import {
   visualFingerprintDistance,
   type VisualFingerprintDistance,
 } from "./visual-hash";
-import { DisjointSets } from "./disjoint-sets";
+import { matchVisualFrames, parseVisualHashV3 } from "./visual-hash-v3";
 
 const AVERAGE_HASH_START = 0;
 const DIFFERENCE_HASH_START = 16;
@@ -28,6 +28,7 @@ export interface SimilaritySource {
   id: string;
   characterId: string;
   visualHashV2: string;
+  visualHashV3?: string | null;
 }
 
 export interface SimilarityCandidateRow extends SimilaritySource {
@@ -55,7 +56,7 @@ export interface SimilarSticker {
   perceptualDistance: number;
 }
 
-export interface DuplicateSticker extends SimilarityRow {
+export interface DuplicateSticker extends Omit<SimilarityRow, "visualHashV2" | "visualHashV3"> {
   nearestDistance: number;
 }
 
@@ -74,8 +75,7 @@ export function findSimilarRows(
   rows: readonly SimilarityCandidateRow[],
   options: SimilarityOptions = {},
 ): SimilarSticker[] {
-  assertVisualHashV2(source.visualHashV2);
-  return findSimilarRowsInGroup(source, rows, options);
+  return findSimilarRowsInGroup(source, rows, { ...options, match: createPairMatcher() });
 }
 
 export function findSimilarRowsForSources(
@@ -84,10 +84,11 @@ export function findSimilarRowsForSources(
   options: SimilarityOptions = {},
 ): Map<string, SimilarSticker[]> {
   const groupedRows = rowsByCharacter(rows);
+  const match = createPairMatcher();
   return new Map(
     sources.map((source) => [
       source.id,
-      findSimilarRowsInGroup(source, groupedRows.get(source.characterId) ?? [], options),
+      findSimilarRowsInGroup(source, groupedRows.get(source.characterId) ?? [], { ...options, match }),
     ]),
   );
 }
@@ -95,16 +96,15 @@ export function findSimilarRowsForSources(
 function findSimilarRowsInGroup(
   source: SimilaritySource,
   rows: readonly SimilarityCandidateRow[],
-  options: SimilarityOptions,
+  options: SimilarityOptions & { match: PairMatcher },
 ): SimilarSticker[] {
   assertVisualHashV2(source.visualHashV2);
   const matches = rows.flatMap((row) => {
     if (row.id === source.id) return [];
     if (row.characterId !== source.characterId) return [];
     if (isIgnoredPair(source.id, row.id, options.ignoredPairs)) return [];
-    if (!mightBeSimilarFingerprint(source.visualHashV2, row.visualHashV2)) return [];
-    const distance = visualFingerprintDistance(source.visualHashV2, row.visualHashV2);
-    return isSimilarFingerprint(distance) ? [toSimilarSticker(row, distance)] : [];
+    const distance = options.match(source, row);
+    return distance ? [toSimilarSticker(row, distance)] : [];
   });
   return matches.sort(compareSimilarStickers);
 }
@@ -113,12 +113,9 @@ export function buildDuplicateGroups(
   rows: readonly SimilarityRow[],
   options: SimilarityOptions = {},
 ): DuplicateGroup[] {
-  const sets = new DisjointSets(rows.map((row) => row.id));
-  const nearest = new Map<string, number>();
-  for (const group of rowsByCharacter(rows).values()) {
-    compareCharacterRows({ ignoredPairs: options.ignoredPairs, nearest, rows: group, sets });
-  }
-  return collectDuplicateGroups(rows, sets, nearest);
+  return [...rowsByCharacter(rows).values()]
+    .flatMap((group) => groupDirectMatches(findCharacterMatches(group, options.ignoredPairs)))
+    .sort(compareDuplicateGroups);
 }
 
 export function similarityPairKey(leftId: string, rightId: string): string {
@@ -131,32 +128,54 @@ export function normalizePair(leftId: string, rightId: string): readonly [string
   return leftId < rightId ? [leftId, rightId] : [rightId, leftId];
 }
 
-interface ComparisonOptions {
-  readonly rows: readonly SimilarityRow[];
-  readonly sets: DisjointSets;
-  readonly nearest: Map<string, number>;
-  readonly ignoredPairs: ReadonlySet<string> | undefined;
+interface DirectMatch {
+  readonly left: SimilarityRow;
+  readonly right: SimilarityRow;
+  readonly key: string;
+  readonly score: number;
 }
 
-function compareCharacterRows(options: ComparisonOptions) {
-  options.rows.forEach((row) => assertVisualHashV2(row.visualHashV2, `贴纸 ${row.id} visualHashV2`));
-  for (let left = 0; left < options.rows.length; left += 1) {
-    compareRowPairs({ ...options, left });
-  }
+function findCharacterMatches(rows: readonly SimilarityRow[], ignoredPairs: ReadonlySet<string> | undefined) {
+  rows.forEach((row) => assertVisualHashV2(row.visualHashV2, `贴纸 ${row.id} visualHashV2`));
+  const match = createPairMatcher();
+  return rows.flatMap((left, index) => matchingNeighbors(left, rows, { index, ignoredPairs, match }));
 }
 
-function compareRowPairs(options: ComparisonOptions & { readonly left: number }) {
-  for (let right = options.left + 1; right < options.rows.length; right += 1) {
-    const leftRow = options.rows[options.left];
-    const rightRow = options.rows[right];
-    if (isIgnoredPair(leftRow.id, rightRow.id, options.ignoredPairs)) continue;
-    if (!mightBeSimilarFingerprint(leftRow.visualHashV2, rightRow.visualHashV2)) continue;
-    const distance = visualFingerprintDistance(leftRow.visualHashV2, rightRow.visualHashV2);
-    if (!isSimilarFingerprint(distance)) continue;
-    options.sets.union(leftRow.id, rightRow.id);
-    rememberNearest(options.nearest, leftRow.id, distance.score);
-    rememberNearest(options.nearest, rightRow.id, distance.score);
+function matchingNeighbors(
+  left: SimilarityRow,
+  rows: readonly SimilarityRow[],
+  options: { index: number; ignoredPairs: ReadonlySet<string> | undefined; match: PairMatcher },
+): DirectMatch[] {
+  const matches: DirectMatch[] = [];
+  for (let index = options.index + 1; index < rows.length; index += 1) {
+    const right = rows[index];
+    const key = similarityPairKey(left.id, right.id);
+    if (options.ignoredPairs?.has(key)) continue;
+    const distance = options.match(left, right);
+    if (distance) matches.push({ left, right, key, score: distance.score });
   }
+  return matches;
+}
+
+type PairMatcher = (left: SimilaritySource, right: SimilaritySource) => VisualFingerprintDistance | null;
+
+function createPairMatcher(): PairMatcher {
+  const framesByFingerprint = new Map<string, readonly Buffer[]>();
+  function frames(value: string) {
+    const cached = framesByFingerprint.get(value);
+    if (cached) return cached;
+    const parsed = parseVisualHashV3(value);
+    framesByFingerprint.set(value, parsed);
+    return parsed;
+  }
+
+  return (left, right) => {
+    if (!mightBeSimilarFingerprint(left.visualHashV2, right.visualHashV2)) return null;
+    const distance = visualFingerprintDistance(left.visualHashV2, right.visualHashV2);
+    if (!isSimilarFingerprint(distance)) return null;
+    if (!left.visualHashV3 || !right.visualHashV3) return distance;
+    return matchVisualFrames(frames(left.visualHashV3), frames(right.visualHashV3)) ? distance : null;
+  };
 }
 
 function rowsByCharacter<T extends SimilaritySource>(rows: readonly T[]): Map<string, T[]> {
@@ -200,37 +219,60 @@ function componentDistance(left: string, right: string, start: number): number {
   return distance;
 }
 
-function collectDuplicateGroups(
-  rows: readonly SimilarityRow[],
-  sets: DisjointSets,
-  nearest: ReadonlyMap<string, number>,
-): DuplicateGroup[] {
-  const grouped = new Map<string, SimilarityRow[]>();
-  for (const row of rows) {
-    const root = sets.find(row.id);
-    const group = grouped.get(root);
-    if (group) group.push(row);
-    else grouped.set(root, [row]);
+function groupDirectMatches(matches: readonly DirectMatch[]): DuplicateGroup[] {
+  const scores = new Map(matches.map(({ key, score }) => [key, score]));
+  const groupBySticker = new Map<string, readonly SimilarityRow[]>();
+  const ranked = [...matches].sort((a, b) => a.score - b.score || a.key.localeCompare(b.key));
+  for (const { left, right } of ranked) {
+    const leftGroup = groupBySticker.get(left.id) ?? [left];
+    const rightGroup = groupBySticker.get(right.id) ?? [right];
+    if (leftGroup === rightGroup || !groupsMatch(leftGroup, rightGroup, scores)) continue;
+    const joined = [...leftGroup, ...rightGroup];
+    joined.forEach((row) => groupBySticker.set(row.id, joined));
   }
-  return [...grouped.values()]
-    .filter((group) => group.length > 1)
-    .map((group) => toDuplicateGroup(group, nearest))
-    .sort(compareDuplicateGroups);
+
+  // Direct matches between groups can still be reviewed individually.
+  const groups = [...new Set(groupBySticker.values())].map((group) => toDuplicateGroup(group, scores));
+  for (const { left, right } of ranked) {
+    if (groupBySticker.get(left.id) !== groupBySticker.get(right.id)) {
+      groups.push(toDuplicateGroup([left, right], scores));
+    }
+  }
+  return groups;
+}
+
+function groupsMatch(left: readonly SimilarityRow[], right: readonly SimilarityRow[], scores: ReadonlyMap<string, number>) {
+  return left.every((a) => right.every((b) => scores.has(similarityPairKey(a.id, b.id))));
 }
 
 function toDuplicateGroup(
   rows: readonly SimilarityRow[],
-  nearest: ReadonlyMap<string, number>,
+  scores: ReadonlyMap<string, number>,
 ): DuplicateGroup {
-  const stickers = rows.map((row) => ({
-    ...row,
-    nearestDistance: nearest.get(row.id) ?? VISUAL_SIMILAR_SCORE_V2,
-  }));
+  const stickers = rows.map((row) => toDuplicateSticker(row, nearestInGroup(row, rows, scores)));
   const sorted = stickers.sort(compareDuplicateStickers);
   return {
     id: `duplicate:${sorted.map((row) => row.id).join("+")}`,
     minDistance: Math.min(...sorted.map((row) => row.nearestDistance)),
     stickers: sorted,
+  };
+}
+
+function toDuplicateSticker(row: SimilarityRow, nearestDistance: number): DuplicateSticker {
+  return {
+    id: row.id,
+    characterId: row.characterId,
+    name: row.name,
+    status: row.status,
+    src: row.src,
+    previewSrc: row.previewSrc,
+    width: row.width,
+    height: row.height,
+    categoryId: row.categoryId,
+    tags: row.tags,
+    submitterLogin: row.submitterLogin,
+    submittedAt: row.submittedAt,
+    nearestDistance,
   };
 }
 
@@ -248,9 +290,12 @@ function toSimilarSticker(
   };
 }
 
-function rememberNearest(map: Map<string, number>, id: string, distance: number) {
-  const current = map.get(id);
-  if (current === undefined || distance < current) map.set(id, distance);
+function nearestInGroup(row: SimilarityRow, rows: readonly SimilarityRow[], scores: ReadonlyMap<string, number>) {
+  return Math.min(...rows.filter((candidate) => candidate.id !== row.id).map((candidate) => {
+    const score = scores.get(similarityPairKey(row.id, candidate.id));
+    if (score === undefined) throw new Error("疑似重复组缺少直接匹配。");
+    return score;
+  }));
 }
 
 function compareSimilarStickers(left: SimilarSticker, right: SimilarSticker) {

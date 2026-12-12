@@ -11,6 +11,7 @@ import {
 } from "@/lib/action-cache-updates";
 import { nextSortOrder } from "@/lib/sort-order";
 import { uploadStickerFile } from "@/lib/upload";
+import { isDuplicateStickerError } from "@/lib/sticker-conflict";
 
 const MAX_SIZE_BYTES = 8 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
@@ -35,13 +36,14 @@ export async function createSubmission(formData: FormData): Promise<void> {
       hash: uploaded.hash,
       visualHash: uploaded.visualHash,
       visualHashV2: uploaded.visualHashV2,
+      visualHashV3: uploaded.visualHashV3,
       categoryId: input.category,
       tags: input.tags,
       status: "pending",
       submittedById: session.user.id,
     });
   } catch (err) {
-    if (err instanceof Error && /sticker_hash_active_idx|duplicate key/i.test(err.message)) {
+    if (isDuplicateStickerError(err)) {
       throw new Error("这张图已经存在或已在审核队列里。");
     }
     throw err;

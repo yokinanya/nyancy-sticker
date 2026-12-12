@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Providers } from "./providers";
 import { SiteHeader } from "@/components/site-header";
 import { SiteWarningBanner } from "@/components/site-warning-banner";
-import { resolveR2PublicHost } from "@/lib/r2-public-host";
+import { resolveStickerCdnHost } from "@/lib/sticker-cdn-host";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -32,7 +32,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
 };
 
-const R2_PUBLIC_HOST = resolveR2PublicHost(process.env.NEXT_PUBLIC_R2_HOST);
+const imageHost = resolveStickerCdnHost(process.env.NEXT_PUBLIC_STICKER_CDN_HOST);
 
 export default function RootLayout({
   children,
@@ -41,14 +41,12 @@ export default function RootLayout({
 }) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
-      <head>
-        <link
-          rel="preconnect"
-          href={`https://${R2_PUBLIC_HOST}`}
-          crossOrigin=""
-        />
-        <link rel="dns-prefetch" href={`https://${R2_PUBLIC_HOST}`} />
-      </head>
+      {imageHost && (
+        <head>
+          <link rel="preconnect" href={`https://${imageHost}`} crossOrigin="" />
+          <link rel="dns-prefetch" href={`https://${imageHost}`} />
+        </head>
+      )}
       <body>
         <div id="web_bg" aria-hidden="true" />
         <Providers>

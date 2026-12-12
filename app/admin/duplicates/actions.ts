@@ -79,11 +79,12 @@ function normalizeIds(ids: readonly string[]): string[] {
 
 async function ensureSameDuplicateGroup(keepId: string, rejectIds: readonly string[]): Promise<void> {
   const groups = await listDuplicateGroups();
-  const group = groups.find((item) => item.stickers.some((sticker) => sticker.id === keepId));
-  if (!group) throw new Error("保留项不存在或当前不在疑似重复组中。");
-  const groupIds = new Set(group.stickers.map((sticker) => sticker.id));
-  const invalidIds = rejectIds.filter((id) => !groupIds.has(id));
-  if (invalidIds.length > 0) throw new Error(`重复项不在同一组：${invalidIds.join(", ")}`);
+  const ids = [keepId, ...rejectIds];
+  const exists = groups.some(({ stickers }) => {
+    const groupIds = new Set(stickers.map((sticker) => sticker.id));
+    return ids.every((id) => groupIds.has(id));
+  });
+  if (!exists) throw new Error("所选贴纸已不在同一疑似重复组，请刷新后重试。");
 }
 
 function pairValues(stickerIds: readonly string[], userId: string) {

@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
-
-const ALLOWED_HOST = process.env.R2_PUBLIC_HOST;
+import { getStickerMediaHosts, stickerDownloadOrigin } from "@/lib/sticker-media-url";
 
 export async function GET(request: Request) {
-  if (!ALLOWED_HOST) {
-    return NextResponse.json({ error: "R2_PUBLIC_HOST 未配置" }, { status: 500 });
-  }
+  const hosts = getStickerMediaHosts();
   const u = new URL(request.url);
   const target = u.searchParams.get("url");
   const filename = u.searchParams.get("name") ?? "download";
@@ -17,12 +14,12 @@ export async function GET(request: Request) {
   } catch {
     return NextResponse.json({ error: "invalid url" }, { status: 400 });
   }
-  // 只允许我们自己的 R2 公开域，禁止任意 url 走代理
-  if (parsed.hostname !== ALLOWED_HOST) {
+  const origin = stickerDownloadOrigin(parsed, hosts);
+  if (!origin) {
     return NextResponse.json({ error: "forbidden host" }, { status: 403 });
   }
 
-  const upstream = await fetch(parsed.toString());
+  const upstream = await fetch(origin, { redirect: "error" });
   if (!upstream.ok || !upstream.body) {
     return NextResponse.json({ error: `upstream ${upstream.status}` }, { status: 502 });
   }

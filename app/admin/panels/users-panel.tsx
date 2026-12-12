@@ -12,10 +12,6 @@ export async function UsersPanel({ searchParams }: Props) {
   const pageSize = 30;
 
   const result = await listUsersPaginated({ page, pageSize });
-  const seedAdmins = (process.env.ADMIN_GITHUB_LOGINS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
 
   return (
     <UsersTable
@@ -24,7 +20,6 @@ export async function UsersPanel({ searchParams }: Props) {
       pageCount={result.pageCount}
       total={result.total}
       currentUserId={session.user.id}
-      seedAdmins={seedAdmins}
     />
   );
 }

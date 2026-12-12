@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   categories,
@@ -24,11 +24,18 @@ import { assertVisualHashV2 } from "@/lib/visual-hash";
 const ACTIVE_STATUSES = ["approved", "pending"] as const;
 export const SIMILAR_STICKERS_CACHE_TAG = "similar-stickers";
 
+export async function countMissingDetailFingerprints(): Promise<number> {
+  const [row] = await db.select({ total: count() }).from(stickers)
+    .where(and(inArray(stickers.status, ACTIVE_STATUSES), isNull(stickers.visualHashV3)));
+  return row.total;
+}
+
 export async function findSimilarStickersForSources(
   sources: readonly {
     readonly id: string;
     readonly characterId: string;
     readonly visualHashV2: string | null;
+    readonly visualHashV3: string | null;
   }[],
 ): Promise<Map<string, SimilarSticker[]>> {
   if (sources.length === 0) return new Map();
@@ -45,7 +52,7 @@ export async function findSimilarStickersForSources(
 
 export async function listDuplicateGroups(): Promise<DuplicateGroup[]> {
   "use cache";
-  cacheLife("max");
+  cacheLife("minutes");
   cacheTag(SIMILAR_STICKERS_CACHE_TAG);
   const [rows, ignoredRows] = await Promise.all([
     loadActiveSimilarityRows(),
@@ -60,7 +67,7 @@ async function loadCachedCandidatesByCharacter(
   characterId: string,
 ): Promise<SimilarityCandidateRow[]> {
   "use cache";
-  cacheLife("max");
+  cacheLife("minutes");
   cacheTag(SIMILAR_STICKERS_CACHE_TAG);
   const rows = await db
     .select({
@@ -70,6 +77,7 @@ async function loadCachedCandidatesByCharacter(
       previewSrc: stickers.previewSrc,
       status: stickers.status,
       visualHashV2: stickers.visualHashV2,
+      visualHashV3: stickers.visualHashV3,
     })
     .from(stickers)
     .innerJoin(categories, eq(stickers.categoryId, categories.id))
@@ -115,6 +123,7 @@ async function loadActiveSimilarityRows(): Promise<SimilarityRow[]> {
       submitterLogin: users.githubLogin,
       submittedAt: stickers.submittedAt,
       visualHashV2: stickers.visualHashV2,
+      visualHashV3: stickers.visualHashV3,
     })
     .from(stickers)
     .innerJoin(categories, eq(stickers.categoryId, categories.id))
@@ -128,6 +137,7 @@ function checkedSource(source: {
   readonly id: string;
   readonly characterId: string;
   readonly visualHashV2: string | null;
+  readonly visualHashV3: string | null;
 }): SimilaritySource {
   if (!source.visualHashV2) throw missingVisualHashError([source.id]);
   assertVisualHashV2(source.visualHashV2, `贴纸 ${source.id} visualHashV2`);
@@ -143,6 +153,7 @@ function requireCandidateRow(row: CandidateRowQuery): SimilarityCandidateRow {
     previewSrc: common.previewSrc,
     status: common.status,
     visualHashV2: common.visualHashV2,
+    visualHashV3: row.visualHashV3,
   };
 }
 

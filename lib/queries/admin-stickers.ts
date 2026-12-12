@@ -128,6 +128,7 @@ function buildSubmitterCondition(text: string) {
   return or(
     eq(stickers.submittedById, text),
     ilike(users.githubLogin, like),
+    ilike(users.catnookLogin, like),
     ilike(users.name, like),
   )!;
 }
