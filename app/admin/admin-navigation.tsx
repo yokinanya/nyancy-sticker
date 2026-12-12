@@ -5,6 +5,7 @@ import {
   FolderTree,
   Images,
   Inbox,
+  KeyRound,
   Megaphone,
   Upload,
   Users,
@@ -32,6 +33,7 @@ const BASE_TABS: readonly TabDef[] = [
 const ADMIN_TABS: readonly TabDef[] = [
   { key: "notice", title: "公告", Icon: Megaphone },
   { key: "users", title: "用户", Icon: Users },
+  { key: "api-tokens", title: "API 令牌", Icon: KeyRound },
 ];
 
 interface Props {

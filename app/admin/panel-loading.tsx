@@ -8,6 +8,7 @@ const LABELS: Readonly<Record<AdminTab, string>> = {
   upload: "正在加载上传面板...",
   notice: "正在加载公告设置...",
   users: "正在加载用户列表...",
+  "api-tokens": "正在加载 API 令牌...",
 };
 
 export function AdminPanelLoading({ tab }: { readonly tab: AdminTab }) {

@@ -40,16 +40,28 @@ export interface UploadStickerObjectInput {
   readonly categoryId: string;
   readonly removeAfterUpload?: boolean;
   readonly expectedHash?: string;
+  readonly expectedSize?: number;
+  readonly expectedContentType?: string;
 }
 
 export async function uploadStickerObject(input: UploadStickerObjectInput): Promise<UploadedSticker> {
   try {
     const object = await download(input.key);
-    if (object.buffer.length === 0) throw new ImageValidationError("empty", "文件内容为空。");
-    if (object.buffer.length > MAX_SIZE_BYTES) throw new ImageValidationError("too_large", "文件过大（>8MB）。");
+    validateUploadedObject(object, input);
     return await uploadStickerBuffer(object.buffer, input);
   } finally {
     if (input.removeAfterUpload !== false) await remove(input.key);
+  }
+}
+
+function validateUploadedObject(object: Awaited<ReturnType<typeof download>>, input: UploadStickerObjectInput) {
+  if (object.buffer.length === 0) throw new ImageValidationError("empty", "文件内容为空。");
+  if (object.buffer.length > MAX_SIZE_BYTES) throw new ImageValidationError("too_large", "文件过大（>8MB）。");
+  if (input.expectedSize !== undefined && object.buffer.length !== input.expectedSize) {
+    throw new ImageValidationError("invalid_image", "上传图片的字节数与申请直传时不一致。");
+  }
+  if (input.expectedContentType !== undefined && object.contentType !== input.expectedContentType) {
+    throw new ImageValidationError("invalid_image", "上传图片的 Content-Type 与申请直传时不一致。");
   }
 }
 

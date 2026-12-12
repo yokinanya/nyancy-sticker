@@ -229,11 +229,11 @@ function SubmissionPreview({ submission }: { submission: SubmissionReviewItem })
           尺寸：<span className="font-mono text-foreground">{submission.width}×{submission.height}</span>
         </div>
         <div className="truncate">
-          投稿者：
+          {submission.externalAppName ? "投稿来源：" : "投稿者："}
           <span className="text-foreground">
-            {submission.submitterLogin
+            {submission.externalAppName ?? (submission.submitterLogin
               ? `@${submission.submitterLogin}`
-              : (submission.submitterName ?? "未知")}
+              : (submission.submitterName ?? "未知"))}
           </span>
         </div>
         <div>

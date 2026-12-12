@@ -74,5 +74,6 @@ export interface SubmissionReviewItem {
   readonly submittedAt: string;
   readonly submitterName: string | null;
   readonly submitterLogin: string | null;
+  readonly externalAppName: string | null;
   readonly similarCandidates: readonly SimilarCandidate[];
 }

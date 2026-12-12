@@ -5,7 +5,8 @@ export type AdminTab =
   | "categories"
   | "upload"
   | "notice"
-  | "users";
+  | "users"
+  | "api-tokens";
 
 export const ADMIN_TAB_ROUTES: Readonly<Record<AdminTab, string>> = {
   submissions: "/admin/submissions",
@@ -15,4 +16,5 @@ export const ADMIN_TAB_ROUTES: Readonly<Record<AdminTab, string>> = {
   upload: "/admin/upload",
   notice: "/admin/notice",
   users: "/admin/users",
+  "api-tokens": "/admin/api-tokens",
 };

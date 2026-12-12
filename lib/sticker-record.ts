@@ -5,15 +5,21 @@ import { stickers } from "@/drizzle/schema";
 import type { UploadedSticker } from "@/lib/upload";
 export { isDuplicateStickerError } from "@/lib/sticker-conflict";
 
-export interface StickerRecordInput {
+interface StickerMetadata {
   category: string;
   name: string;
   tags: string;
   uploaded: UploadedSticker;
-  userId: string;
 }
 
-export async function insertPendingSticker(input: StickerRecordInput): Promise<void> {
+type PendingStickerInput = StickerMetadata & (
+  | { userId: string; externalAppId?: never; externalUploadId?: never }
+  | { userId?: never; externalAppId: string; externalUploadId?: string }
+);
+
+export type StickerRecordInput = StickerMetadata & { userId: string };
+
+export async function insertPendingSticker(input: PendingStickerInput): Promise<void> {
   await db.insert(stickers).values({
     id: input.uploaded.hash,
     name: input.name,
@@ -30,6 +36,8 @@ export async function insertPendingSticker(input: StickerRecordInput): Promise<v
     tags: splitTags(input.tags),
     status: "pending",
     submittedById: input.userId,
+    externalAppId: input.externalAppId,
+    externalUploadId: input.externalUploadId,
   });
 }
 

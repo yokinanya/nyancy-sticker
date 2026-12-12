@@ -6,15 +6,17 @@ import { ImageValidationError } from "../lib/image-shared";
 const endpoint = "https://example.test/api/v1/stickers";
 const token = "external-api-test-token";
 const headers = { Authorization: `Bearer ${token}` };
+const credential = { id: "token-id", appId: "robot-app-id", canRead: true, canSubmit: true };
+const authenticate = async (value: string) => value === token ? credential : null;
 const unusedUpload = {
   async presign(): Promise<never> { assert.fail("Unexpected presign"); },
   async complete(): Promise<never> { assert.fail("Unexpected completion"); },
 };
-const uploadedKey = "tmp/uploads/external/robot-user-id/0123456789abcdef-00000000-0000-4000-8000-000000000001-0123456789abcdef0123456789abcdef.gif";
+const uploadId = "00000000-0000-4000-8000-000000000001";
 
 test("external search rejects unauthorized requests before invoking search", async () => {
   const api = createExternalStickerApi({
-    token,
+    authenticate,
     ...unusedUpload,
     async search() { assert.fail("Unauthorized request reached search"); },
     async submit() { assert.fail("Unauthorized request reached submission"); },
@@ -27,7 +29,7 @@ test("external search rejects unauthorized requests before invoking search", asy
 
 test("external search passes query and pagination without requiring a browser session", async () => {
   const api = createExternalStickerApi({
-    token,
+    authenticate,
     ...unusedUpload,
     async search(query) {
       assert.deepEqual(query, { q: "猫", category: "miya", page: 2 });
@@ -44,11 +46,12 @@ test("external search passes query and pagination without requiring a browser se
 test("external submission returns a pending sticker and rejects invalid form data before upload", async () => {
   let submitted = false;
   const api = createExternalStickerApi({
-    token,
+    authenticate,
     ...unusedUpload,
     async search() { return { items: [], total: 0 }; },
-    async submit(input) {
+    async submit(input, principal) {
       submitted = true;
+      assert.equal(principal.appId, credential.appId);
       assert.equal(input.category, "miya");
       assert.equal(input.name, "猫猫");
       assert.equal(input.file.name, "cat.png");
@@ -71,7 +74,7 @@ test("external submission returns a pending sticker and rejects invalid form dat
 
 test("both upload paths reject a file with mismatched extension and MIME before storage", async () => {
   const api = createExternalStickerApi({
-    token,
+    authenticate,
     ...unusedUpload,
     async search() { return { items: [], total: 0 }; },
     async categories() { return []; },
@@ -91,7 +94,7 @@ test("both upload paths reject a file with mismatched extension and MIME before 
 
 test("image validation errors are reported as client errors", async () => {
   const api = createExternalStickerApi({
-    token,
+    authenticate,
     ...unusedUpload,
     async search() { return { items: [], total: 0 }; },
     async categories() { return []; },
@@ -109,12 +112,13 @@ test("image validation errors are reported as client errors", async () => {
 test("external clients can request a direct upload and complete it as a pending submission", async () => {
   const calls: string[] = [];
   const api = createExternalStickerApi({
-    token,
+    authenticate,
     async search() { return { items: [], total: 0 }; },
     async submit() { assert.fail("Large file was proxied through the API"); },
     async categories() { return []; },
-    async presign(input) {
+    async presign(input, principal) {
       calls.push("presign");
+      assert.equal(principal.id, credential.id);
       assert.deepEqual(input, {
         category: "miya",
         fileName: "cat.gif",
@@ -122,19 +126,17 @@ test("external clients can request a direct upload and complete it as a pending 
         size: 5_000_000,
         hash: "0123456789abcdef",
       });
-      return { key: uploadedKey, uploadUrl: "https://storage.example.test/put", headers: { "Content-Type": "image/gif" } };
+      return { uploadId, uploadUrl: "https://storage.example.test/put", headers: { "Content-Type": "image/gif" } };
     },
-    async complete(input) {
+    async complete(input, principal) {
       calls.push("complete");
+      assert.equal(principal.id, credential.id);
       assert.deepEqual(input, {
-        category: "miya",
-        fileName: "cat.gif",
-        key: uploadedKey,
+        uploadId,
         name: "猫猫",
         tags: "猫,差分",
-        hash: "0123456789abcdef",
       });
-      return "sticker-id";
+      return { id: "sticker-id", status: "pending", created: calls.length === 2 };
     },
   });
 
@@ -146,7 +148,7 @@ test("external clients can request a direct upload and complete it as a pending 
   }));
   assert.equal(presign.status, 200);
   assert.deepEqual(await presign.json(), {
-    key: uploadedKey,
+    uploadId,
     uploadUrl: "https://storage.example.test/put",
     headers: { "Content-Type": "image/gif" },
   });
@@ -155,27 +157,29 @@ test("external clients can request a direct upload and complete it as a pending 
     method: "POST",
     headers: jsonHeaders,
     body: JSON.stringify({
-      category: "miya",
-      fileName: "cat.gif",
-      key: uploadedKey,
+      uploadId,
       name: "猫猫",
       tags: "猫,差分",
-      hash: "0123456789abcdef",
     }),
   }));
   assert.equal(complete.status, 201);
   assert.deepEqual(await complete.json(), { id: "sticker-id", status: "pending" });
-  assert.deepEqual(calls, ["presign", "complete"]);
+  const retry = await api.complete(new Request(`${endpoint}/complete`, {
+    method: "POST", headers: jsonHeaders, body: JSON.stringify({ uploadId, name: "猫猫", tags: "猫,差分" }),
+  }));
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), { id: "sticker-id", status: "pending" });
+  assert.deepEqual(calls, ["presign", "complete", "complete"]);
 });
 
 test("external presign rejects unsupported image metadata before allocating storage", async () => {
   let allocated = false;
   const api = createExternalStickerApi({
-    token,
+    authenticate,
     async search() { return { items: [], total: 0 }; },
     async submit() { assert.fail("Unexpected submit"); },
     async categories() { return []; },
-    async presign() { allocated = true; return { key: "unused", uploadUrl: "unused", headers: {} }; },
+    async presign() { allocated = true; return { uploadId, uploadUrl: "unused", headers: {} }; },
     async complete() { assert.fail("Unexpected complete"); },
   });
   const response = await api.presign(new Request(`${endpoint}/presign`, {
@@ -185,4 +189,21 @@ test("external presign rejects unsupported image metadata before allocating stor
   }));
   assert.equal(response.status, 415);
   assert.equal(allocated, false);
+});
+
+test("read-only and revoked tokens cannot reach any submission handler", async () => {
+  let authorized = true;
+  const api = createExternalStickerApi({
+    authenticate: async () => authorized ? { ...credential, canSubmit: false } : null,
+    ...unusedUpload,
+    async search() { return { items: [], total: 0 }; },
+    async categories() { return []; },
+    async submit() { assert.fail("Read-only token reached submission"); },
+  });
+  for (const handler of [api.submit, api.presign, api.complete]) {
+    const response = await handler(new Request(endpoint, { method: "POST", headers }));
+    assert.equal(response.status, 403);
+  }
+  authorized = false;
+  assert.equal((await api.categories(new Request(endpoint, { headers }))).status, 401);
 });

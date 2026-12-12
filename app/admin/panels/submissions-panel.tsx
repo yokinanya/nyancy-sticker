@@ -1,6 +1,7 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { categories, stickers, users } from "@/drizzle/schema";
+import { categories, externalApps, stickers, users } from "@/drizzle/schema";
+import { listExternalApps } from "@/lib/external-tokens";
 import { listCachedCategories } from "@/lib/queries/categories";
 import { listCachedAllCharactersWithCounts } from "@/lib/queries/characters";
 import { findSimilarStickersForSources } from "@/lib/queries/similar-stickers";
@@ -13,19 +14,24 @@ import type {
 import type { SimilarSticker } from "@/lib/similarity-groups";
 import { requireEditor } from "@/lib/auth-helpers";
 
-export async function SubmissionsPanel() {
+export async function SubmissionsPanel({ source }: { readonly source: string }) {
   await requireEditor();
-  const [pending, categories, characters] = await Promise.all([
-    listPendingSubmissions(),
+  const [pending, categories, characters, apps] = await Promise.all([
+    listPendingSubmissions(source),
     listCachedCategories(),
     listCachedAllCharactersWithCounts(),
+    listExternalApps(),
   ]);
 
+  const filter = apps.length > 0 && <SourceFilter apps={apps} source={source} />;
   if (pending.length === 0) {
     return (
-      <p className="rounded-lg border border-default-200 bg-content1 p-6 text-center text-sm text-default-500">
-        当前没有待审核投稿。
-      </p>
+      <>
+        {filter}
+        <p className="rounded-lg border border-default-200 bg-content1 p-6 text-center text-sm text-default-500">
+          当前没有待审核投稿。
+        </p>
+      </>
     );
   }
 
@@ -35,15 +41,29 @@ export async function SubmissionsPanel() {
   );
   const characterRefs: CharacterRef[] = characters.map(({ id, name }) => ({ id, name }));
   return (
-    <SubmissionList
-      submissions={submissions}
-      categories={categories}
-      characters={characterRefs}
-    />
+    <>
+      {filter}
+      <SubmissionList key={source} submissions={submissions} categories={categories} characters={characterRefs} />
+    </>
   );
 }
 
-function listPendingSubmissions() {
+function SourceFilter({ apps, source }: { readonly apps: Awaited<ReturnType<typeof listExternalApps>>; readonly source: string }) {
+  return (
+    <form className="admin-panel mb-4 flex flex-wrap items-center gap-3 p-3" action="/admin/submissions">
+      <label className="flex flex-wrap items-center gap-2 text-sm">
+        投稿来源
+        <select name="source" defaultValue={source} className="rounded-lg border border-border-subtle bg-default-50 px-3 py-2">
+          <option value="">全部来源</option>
+          {apps.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
+        </select>
+      </label>
+      <button type="submit" className="rounded-lg border border-border-subtle px-3 py-2 text-sm">筛选</button>
+    </form>
+  );
+}
+
+function listPendingSubmissions(source: string) {
   return db
     .select({
       id: stickers.id,
@@ -59,11 +79,13 @@ function listPendingSubmissions() {
       submittedAt: stickers.submittedAt,
       submitterName: users.name,
       submitterLogin: users.githubLogin,
+      externalAppName: externalApps.name,
     })
     .from(stickers)
     .innerJoin(categories, eq(stickers.categoryId, categories.id))
     .leftJoin(users, eq(stickers.submittedById, users.id))
-    .where(eq(stickers.status, "pending"))
+    .leftJoin(externalApps, eq(stickers.externalAppId, externalApps.id))
+    .where(and(eq(stickers.status, "pending"), source ? eq(stickers.externalAppId, source) : undefined))
     .orderBy(asc(stickers.submittedAt));
 }
 
@@ -89,6 +111,7 @@ function toReviewItem(
     submittedAt: submission.submittedAt.toISOString(),
     submitterName: submission.submitterName,
     submitterLogin: submission.submitterLogin,
+    externalAppName: submission.externalAppName,
     similarCandidates: similar.map(toSimilarCandidate),
   };
 }

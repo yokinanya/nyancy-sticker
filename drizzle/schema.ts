@@ -105,6 +105,36 @@ export const categories = pgTable(
   ],
 );
 
+export const externalApps = pgTable("external_app", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique(),
+});
+
+export const externalTokens = pgTable("external_token", {
+  id: text("id").primaryKey(),
+  appId: text("appId").notNull().references(() => externalApps.id),
+  name: text("name").notNull(),
+  digest: text("digest").notNull().unique(),
+  canRead: boolean("canRead").notNull(),
+  canSubmit: boolean("canSubmit").notNull(),
+  expiresAt: timestamp("expiresAt", { mode: "date", withTimezone: true }).notNull(),
+  revokedAt: timestamp("revokedAt", { mode: "date", withTimezone: true }),
+}, (token) => [
+  index("external_token_app_idx").on(token.appId),
+  check("external_token_has_scope", sql`${token.canRead} OR ${token.canSubmit}`),
+]);
+
+export const externalUploads = pgTable("external_upload", {
+  id: text("id").primaryKey(),
+  tokenId: text("tokenId").notNull().references(() => externalTokens.id),
+  categoryId: text("categoryId").notNull().references(() => categories.id, { onDelete: "cascade" }),
+  fileName: text("fileName").notNull(),
+  contentType: text("contentType").notNull(),
+  size: integer("size").notNull(),
+  hash: text("hash").notNull(),
+  expiresAt: timestamp("expiresAt", { mode: "date", withTimezone: true }).notNull(),
+});
+
 export const stickers = pgTable(
   "sticker",
   {
@@ -128,6 +158,8 @@ export const stickers = pgTable(
       .default(sql`'{}'::text[]`),
     status: stickerStatus("status").notNull().default("pending"),
     submittedById: text("submittedById").references(() => users.id, { onDelete: "set null" }),
+    externalAppId: text("externalAppId").references(() => externalApps.id),
+    externalUploadId: text("externalUploadId").unique("sticker_external_upload_id_unique"),
     approvedById: text("approvedById").references(() => users.id, { onDelete: "set null" }),
     submittedAt: timestamp("submittedAt", { mode: "date", withTimezone: true })
       .notNull()
@@ -136,6 +168,8 @@ export const stickers = pgTable(
     rejectionReason: text("rejectionReason"),
   },
   (s) => [
+    index("sticker_external_app_idx").on(s.externalAppId),
+    check("sticker_single_submission_source", sql`${s.externalAppId} IS NULL OR ${s.submittedById} IS NULL`),
     index("sticker_approved_idx")
       .on(s.categoryId)
       .where(sql`${s.status} = 'approved'`),
