@@ -1,6 +1,7 @@
 "use client";
 
-import { memo } from "react";
+import { Sparkles, Trash2 } from "lucide-react";
+import { memo, useState } from "react";
 import {
   Button,
   Chip,
@@ -34,6 +35,7 @@ interface PanelProps {
   readonly summary: UploadSummary;
   readonly uploading: boolean;
   readonly submitLabel: string;
+  readonly onBatchFill?: (payload: { readonly namePrefix: string; readonly extraTags: string }) => void;
   readonly onClear: () => void;
   readonly onStart: () => void;
   readonly onPatch: PatchUploadItem;
@@ -41,32 +43,85 @@ interface PanelProps {
 }
 
 export function UploadQueuePanel(options: PanelProps) {
+  const [showBatchFill, setShowBatchFill] = useState(false);
+  const [namePrefix, setNamePrefix] = useState("");
+  const [extraTags, setExtraTags] = useState("");
+
   if (options.items.length === 0) return null;
+
+  const applyFill = () => {
+    options.onBatchFill?.({ namePrefix, extraTags });
+    setNamePrefix("");
+    setExtraTags("");
+    setShowBatchFill(false);
+  };
+
   return (
-    <>
-      <div className="admin-toolbar flex flex-wrap items-center gap-3 p-3 text-sm">
-        <UploadCounts summary={options.summary} />
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            variant="ghost"
-            isDisabled={options.uploading}
-            onPress={options.onClear}
-            className="motion-press"
-          >
-            全部清空
-          </Button>
-          <Button
-            variant="primary"
-            isPending={options.uploading}
-            isDisabled={options.uploading || options.summary.uploadable === 0}
-            onPress={options.onStart}
-            className="motion-press"
-          >
-            {options.uploading
-              ? "上传中"
-              : `${options.submitLabel} (${options.summary.uploadable})`}
-          </Button>
+    <div className="flex flex-col gap-3">
+      <div className="toolbar flex flex-col gap-3 p-3.5 text-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <UploadCounts summary={options.summary} />
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {options.onBatchFill ? (
+              <Button
+                variant={showBatchFill ? "primary" : "soft"}
+                size="sm"
+                isDisabled={options.uploading}
+                onPress={() => setShowBatchFill((value) => !value)}
+                className="motion-press"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                批量填充
+              </Button>
+            ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              isDisabled={options.uploading}
+              onPress={options.onClear}
+              className="motion-press"
+            >
+              全部清空
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              isPending={options.uploading}
+              isDisabled={options.uploading || options.summary.uploadable === 0}
+              onPress={options.onStart}
+              className="motion-press tabular-nums"
+            >
+              {options.uploading
+                ? "上传中"
+                : `${options.submitLabel} (${options.summary.uploadable})`}
+            </Button>
+          </div>
         </div>
+        {showBatchFill && !options.uploading ? (
+          <div className="grid gap-2 border-t border-[var(--glass-border-muted)] pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <Input
+              value={namePrefix}
+              onChange={(event) => setNamePrefix(event.target.value)}
+              placeholder="统一命名前缀（自动编号，可空）"
+              className="field-control h-9 min-h-9 text-xs"
+            />
+            <Input
+              value={extraTags}
+              onChange={(event) => setExtraTags(event.target.value)}
+              placeholder="统一追加标签（逗号分隔，可空）"
+              className="field-control h-9 min-h-9 text-xs"
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              isDisabled={!namePrefix.trim() && !extraTags.trim()}
+              onPress={applyFill}
+              className="motion-press h-9"
+            >
+              应用到队列
+            </Button>
+          </div>
+        ) : null}
       </div>
       {options.uploading ? (
         <ProgressBar
@@ -76,7 +131,7 @@ export function UploadQueuePanel(options: PanelProps) {
           size="sm"
         />
       ) : null}
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2.5">
         {options.items.map((item) => (
           <UploadItemRow
             key={item.clientId}
@@ -87,7 +142,7 @@ export function UploadQueuePanel(options: PanelProps) {
           />
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 
@@ -103,21 +158,23 @@ const UploadItemRow = memo(function UploadItemRow({
   readonly onRemove: (clientId: string) => void;
 }) {
   return (
-    <li className="motion-list-item flex flex-col gap-3 rounded-lg border border-default-200 bg-content1 p-3 sm:flex-row">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={item.previewUrl}
-        alt={item.name}
-        className="h-20 w-20 flex-shrink-0 rounded-md bg-default-50 object-contain"
-      />
-      <div className="flex flex-1 flex-col gap-2">
+    <li className="motion-list-item surface flex flex-col gap-3.5 p-3.5 sm:flex-row sm:items-center">
+      <div className="sticker-stage flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--glass-border)] p-1.5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={item.previewUrl}
+          alt={item.name}
+          className="h-full w-full object-contain"
+        />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <ItemHeader item={item} disabled={disabled} onRemove={onRemove} />
         <div className="grid gap-2 sm:grid-cols-2">
           <Input
             value={item.name}
             onChange={(event) => onPatch(item.clientId, { name: event.target.value })}
             disabled={disabled}
-            placeholder="名字"
+            placeholder="表情名称"
             className="field-control"
           />
           <Input
@@ -146,19 +203,20 @@ function ItemHeader(options: {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <StatusChip status={item.status} />
-      <span className="text-xs text-default-400">
+      <span className="truncate text-xs text-muted tabular-nums">
         {item.file.name} · {formatSize(item.file.size)}
         {item.width && item.height ? ` · ${item.width}×${item.height}` : ""}
-        {item.ext ? ` · ${item.ext}` : ""}
+        {item.ext ? ` · ${item.ext.toUpperCase()}` : ""}
       </span>
       <Button
         size="sm"
         variant="ghost"
         isDisabled={options.disabled}
         onPress={() => options.onRemove(item.clientId)}
-        className="ml-auto"
+        aria-label={`移除 ${item.name || item.file.name}`}
+        className="ml-auto h-7 w-7 p-0 text-muted hover:text-danger"
       >
-        移除
+        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>
     </div>
   );
@@ -166,7 +224,7 @@ function ItemHeader(options: {
 
 function UploadCounts({ summary }: { readonly summary: UploadSummary }) {
   return (
-    <span className="text-default-500">
+    <span className="text-xs font-medium text-muted tabular-nums sm:text-sm">
       共 {summary.total} 张 · 就绪 {summary.ready} · 完成 {summary.done}
       {summary.duplicate > 0 ? ` · 重复 ${summary.duplicate}` : ""}
       {summary.errored > 0 ? ` · 失败 ${summary.errored}` : ""}

@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertCircle, CheckCircle2, Info, LoaderCircle } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -26,9 +27,7 @@ interface FeedbackApi {
 }
 
 const TOAST_LIMIT = 4;
-const SUCCESS_MS = 2000;
-const INFO_MS = 2500;
-const ERROR_MS = 4000;
+const AUTO_DISMISS_MS = 3000;
 const FeedbackContext = createContext<FeedbackApi | null>(null);
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
@@ -42,8 +41,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     (tone: FeedbackTone, message: string) => {
       const id = crypto.randomUUID();
       setToasts((items) => [{ id, tone, message }, ...items].slice(0, TOAST_LIMIT));
-      const delay = getDelay(tone);
-      if (delay) window.setTimeout(() => dismiss(id), delay);
+      if (tone !== "loading") {
+        window.setTimeout(() => dismiss(id), AUTO_DISMISS_MS);
+      }
       return id;
     },
     [dismiss],
@@ -82,19 +82,17 @@ function ToastViewport({
   onDismiss: (id: string) => void;
 }) {
   return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-4 z-[100] flex flex-col items-center gap-2 md:left-auto md:right-4 md:items-end">
+    <div className="pointer-events-none fixed inset-x-3 bottom-4 z-[100] flex flex-col items-center gap-2 md:left-auto md:right-5 md:bottom-5 md:items-end">
       {toasts.map((toast) => (
         <button
           key={toast.id}
           type="button"
           onClick={() => onDismiss(toast.id)}
-          className={`motion-toast pointer-events-auto w-full max-w-sm rounded-lg border px-3 py-2 text-left text-sm shadow-lg ${toneClass(toast.tone)}`}
+          className={`motion-toast pointer-events-auto w-full max-w-sm rounded-xl border px-4 py-2.5 text-left text-sm font-medium shadow-[var(--glass-shadow-popover)] ${toneClass(toast.tone)}`}
           role="status"
         >
-          <span className="flex items-center gap-2">
-            {toast.tone === "loading" ? (
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            ) : null}
+          <span className="flex items-center gap-2.5">
+            <ToastIcon tone={toast.tone} />
             <span className="min-w-0 flex-1 break-words">{toast.message}</span>
           </span>
         </button>
@@ -103,16 +101,28 @@ function ToastViewport({
   );
 }
 
-function getDelay(tone: FeedbackTone) {
-  if (tone === "success") return SUCCESS_MS;
-  if (tone === "info") return INFO_MS;
-  if (tone === "error") return ERROR_MS;
-  return null;
+function ToastIcon({ tone }: { tone: FeedbackTone }) {
+  if (tone === "success") {
+    return <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />;
+  }
+  if (tone === "error") {
+    return <AlertCircle className="h-4 w-4 shrink-0 text-danger" aria-hidden="true" />;
+  }
+  if (tone === "loading") {
+    return <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />;
+  }
+  return <Info className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />;
 }
 
 function toneClass(tone: FeedbackTone) {
-  if (tone === "success") return "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200";
-  if (tone === "error") return "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200";
-  if (tone === "loading") return "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200";
-  return "border-border-subtle bg-surface-raised text-foreground";
+  if (tone === "success") {
+    return "border-success/35 bg-surface-raised/90 text-foreground";
+  }
+  if (tone === "error") {
+    return "border-danger/40 bg-surface-raised/92 text-foreground";
+  }
+  if (tone === "loading") {
+    return "border-primary/35 bg-surface-raised/90 text-foreground";
+  }
+  return "border-[var(--glass-border)] bg-surface-raised/90 text-foreground";
 }

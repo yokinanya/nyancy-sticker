@@ -22,24 +22,18 @@ async function HomeCharacterList() {
     : await listCachedCharactersWithCounts();
 
   return (
-    <div className="motion-page page-shell flex max-w-6xl flex-col gap-4">
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold">选择角色</h2>
-          </div>
-        </div>
-        <CharacterList characters={characters} />
-      </section>
+    <div className="motion-page page-shell flex max-w-7xl flex-col gap-6">
+      <CharacterList characters={characters} />
     </div>
   );
 }
 
 function CharacterListFallback() {
   return (
-    <div className="page-shell max-w-6xl" aria-live="polite">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2].map((item) => (
+    <div className="page-shell flex max-w-7xl flex-col gap-4" aria-live="polite">
+      <div className="surface h-10 animate-pulse rounded-lg" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((item) => (
           <div key={item} className="surface aspect-[21/9] min-h-32 animate-pulse" />
         ))}
       </div>

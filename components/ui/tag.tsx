@@ -8,9 +8,14 @@ const TagGroupContext = createContext<{ remove?: (id: React.Key) => void } | nul
 export function Tag({ id, children }: { id: React.Key; children: ReactNode }) {
   const tagGroup = useContext(TagGroupContext);
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-default-200 bg-default-100 px-2 py-0.5 text-xs">
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-default-100 px-2 py-0.5 text-xs font-medium text-foreground">
       {children}
-      <button type="button" onClick={() => tagGroup?.remove?.(id)} aria-label={`移除 ${String(id)}`}>
+      <button
+        type="button"
+        onClick={() => tagGroup?.remove?.(id)}
+        aria-label={`移除 ${String(id)}`}
+        className="rounded p-0.5 text-muted transition hover:bg-default-200 hover:text-foreground"
+      >
         <X className="h-3 w-3" aria-hidden="true" />
       </button>
     </span>

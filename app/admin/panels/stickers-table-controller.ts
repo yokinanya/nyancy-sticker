@@ -2,9 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
-import { bulkUpdateStickers } from "@/app/admin/actions";
+import { bulkUpdateStickers, quickUpdateStickerStatus } from "@/app/admin/actions";
 import { useFeedback } from "@/components/feedback";
-import type { AdminStickerRow, StickerSort } from "@/lib/queries/admin-stickers";
+import type { AdminStickerRow, StickerSort, StickerStatus } from "@/lib/queries/admin-stickers";
 import type { StickerFilterUpdates, StickerTableFilters } from "./stickers-table-query";
 import { createCategoryDisplayMap, EMPTY_STICKER_FILTERS } from "./stickers-table-query";
 import type { StickersTableProps } from "./stickers-table-types";
@@ -15,6 +15,7 @@ export function useStickersTable(props: StickersTableProps) {
   const selection = useTableSelection(props.items);
   const bulkForm = useBulkForm(props);
   const bulkRunner = useBulkRunner({ bulkForm, router, selection });
+  const quickStatus = useQuickStatus(router);
   const [editing, setEditing] = useState<AdminStickerRow | null>(null);
   const categoryDisplayMap = useMemo(
     () => createCategoryDisplayMap(props.categories),
@@ -25,6 +26,7 @@ export function useStickersTable(props: StickersTableProps) {
     categoryDisplayMap,
     editing,
     navigation,
+    quickStatus,
     selection,
     setEditing,
     onEditSaved: () => { setEditing(null); router.refresh(); },
@@ -137,6 +139,33 @@ function useBulkRunner(options: {
     });
   };
   return { isPending, run };
+}
+
+function useQuickStatus(router: ReturnType<typeof useRouter>) {
+  const feedback = useFeedback();
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const update = useCallback(
+    async (item: AdminStickerRow, nextStatus: StickerStatus) => {
+      if (pendingId) return;
+      setPendingId(item.id);
+      try {
+        const fd = new FormData();
+        fd.set("id", item.id);
+        fd.set("editStatus", nextStatus);
+        await quickUpdateStickerStatus(fd);
+        feedback.success(
+          nextStatus === "approved" ? `已发布：${item.name}` : `已更新状态：${item.name}`,
+        );
+        router.refresh();
+      } catch (error) {
+        feedback.error(error instanceof Error ? error.message : "状态更新失败。");
+      } finally {
+        setPendingId(null);
+      }
+    },
+    [feedback, pendingId, router],
+  );
+  return { pendingId, update };
 }
 
 function validateBulkOperation(operation: string, options: Parameters<typeof useBulkRunner>[0]) {

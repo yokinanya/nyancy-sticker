@@ -64,9 +64,9 @@ function ManagerPanels({ canAddRole, categories, characters, state }: Props & { 
   return (
     <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <RoleList roles={state.visibleRoles} categories={categories} query={state.query}
-        selectedId={state.selected?.id ?? null} canAddRole={canAddRole}
+        selectedId={state.selected?.id ?? null} canAddRole={canAddRole} pending={state.pending}
         onAddRole={() => state.setDraft({ mode: "add-character", character: null, category: null })}
-        onQueryChange={state.setQuery} onSelect={state.setSelectedId} totalRoles={characters.length} />
+        onQueryChange={state.setQuery} onSelect={state.setSelectedId} onSubmit={state.submit} totalRoles={characters.length} />
       <CategoryDetail selected={state.selected} subcategories={subcategories} pending={state.pending}
         onAddSubcategory={() => state.selected && state.setDraft({ mode: "add-category", character: state.selected, category: null })}
         onEditCategory={(category) => state.setDraft({ mode: "edit-category", character: null, category })}

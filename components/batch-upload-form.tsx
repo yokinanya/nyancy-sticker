@@ -33,7 +33,7 @@ export function BatchUploadForm({ categories, characters, endpoint = "/api/submi
         hasItems={controller.items.length > 0} />
       <UploadFileInput addFiles={addFiles} fileInputRef={fileInputRef} />
       <UploadQueuePanel items={controller.items} summary={controller.summary} uploading={controller.uploading}
-        submitLabel={submitLabel} onClear={controller.clearItems} onStart={() => void controller.startUpload()}
+        submitLabel={submitLabel} onBatchFill={controller.applyBatchFill} onClear={controller.clearItems} onStart={() => void controller.startUpload()}
         onPatch={controller.patchItem} onRemove={controller.removeItem} />
       <CreateCategoryDialog controller={controller} characterName={characterName} />
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckSquare, Download, Square } from "lucide-react";
-import { useCallback, useState } from "react";
+import { CheckSquare, Download, Square, X } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFeedback } from "@/components/feedback";
 import { Button } from "@/components/ui/heroui-compat";
@@ -17,17 +17,43 @@ export function useStickerSelection(filtered: readonly Sticker[], filenameBase: 
   const [isSelectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [isDownloading, setDownloading] = useState(false);
+  const lastAnchorIdRef = useRef<string | null>(null);
   const feedback = useFeedback();
 
   const enter = useCallback(() => setSelectionMode(true), []);
   const exit = useCallback(() => {
     setSelectionMode(false);
     setSelectedIds(new Set());
+    lastAnchorIdRef.current = null;
   }, []);
-  const clear = useCallback(() => setSelectedIds(new Set()), []);
-  const toggle = useCallback((id: string) => {
-    setSelectedIds((current) => toggleId(current, id));
+  const clear = useCallback(() => {
+    setSelectedIds(new Set());
+    lastAnchorIdRef.current = null;
   }, []);
+  const toggle = useCallback(
+    (id: string, options?: { readonly shiftKey?: boolean }) => {
+      if (options?.shiftKey && lastAnchorIdRef.current) {
+        const startIdx = filtered.findIndex((item) => item.id === lastAnchorIdRef.current);
+        const endIdx = filtered.findIndex((item) => item.id === id);
+        if (startIdx !== -1 && endIdx !== -1) {
+          const [from, to] = startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+          setSelectedIds((current) => {
+            const next = new Set(current);
+            for (let i = from; i <= to; i += 1) {
+              const target = filtered[i];
+              if (target) next.add(target.id);
+            }
+            return next;
+          });
+          lastAnchorIdRef.current = id;
+          return;
+        }
+      }
+      setSelectedIds((current) => toggleId(current, id));
+      lastAnchorIdRef.current = id;
+    },
+    [filtered],
+  );
   const selectVisible = useCallback(() => {
     setSelectedIds(new Set(filtered.map((sticker) => sticker.id)));
   }, [filtered]);
@@ -54,13 +80,13 @@ export function useStickerSelection(filtered: readonly Sticker[], filenameBase: 
 }
 
 export function SelectionModeToggle({ selection }: { selection: StickerSelection }) {
-  const label = selection.isSelectionMode ? "退出选择" : "选择";
+  const label = selection.isSelectionMode ? "完成" : "批量下载";
   return (
     <Button
       variant={selection.isSelectionMode ? "primary" : "soft"}
       size="md"
       onPress={selection.isSelectionMode ? selection.exit : selection.enter}
-      className="motion-press h-10"
+      className="motion-press h-9 shrink-0"
       aria-pressed={selection.isSelectionMode}
     >
       {selection.isSelectionMode ? (
@@ -85,8 +111,11 @@ function FloatingToolbar({ selection }: { selection: StickerSelection }) {
 
 function ToolbarContent({ selection }: { selection: StickerSelection }) {
   return (
-    <div className="fixed inset-x-3 bottom-4 z-[80] mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-lg border border-border-subtle bg-background/95 p-2 shadow-[0_18px_48px_rgb(15_23_42/0.22)] backdrop-blur sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:flex-nowrap">
-      <span className="px-2 text-sm text-default-600">已选 {selection.selectedCount} 个</span>
+    <div className="motion-toast fixed inset-x-3 bottom-4 z-[80] mx-auto flex max-w-2xl flex-wrap items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-raised p-2.5 shadow-[var(--glass-shadow-popover)] sm:left-1/2 sm:right-auto sm:bottom-5 sm:-translate-x-1/2 sm:flex-nowrap sm:px-3.5">
+      <span className="px-2 text-sm font-medium text-foreground tabular-nums">
+        已选 <strong className="text-primary">{selection.selectedCount}</strong> 张
+      </span>
+      <div className="hidden h-4 w-px bg-border-subtle/70 sm:block" aria-hidden="true" />
       <SelectVisibleButton selection={selection} />
       <Button variant="soft" size="sm" onPress={selection.invertVisible} className="motion-press">
         反选
@@ -95,6 +124,15 @@ function ToolbarContent({ selection }: { selection: StickerSelection }) {
         清空
       </Button>
       <DownloadSelectedButton selection={selection} />
+      <Button
+        variant="ghost"
+        size="sm"
+        onPress={selection.exit}
+        aria-label="退出批量选择"
+        className="h-8 w-8 p-0 text-muted hover:text-foreground"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </Button>
     </div>
   );
 }
@@ -102,8 +140,8 @@ function ToolbarContent({ selection }: { selection: StickerSelection }) {
 function SelectVisibleButton({ selection }: { selection: StickerSelection }) {
   return (
     <Button variant="soft" size="sm" onPress={selection.selectVisible} className="motion-press">
-      <CheckSquare className="h-4 w-4" aria-hidden="true" />
-      全选当前结果
+      <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+      全选当前
     </Button>
   );
 }
@@ -118,8 +156,8 @@ function DownloadSelectedButton({ selection }: { selection: StickerSelection }) 
       onPress={selection.download}
       className="motion-press"
     >
-      <Download className="h-4 w-4" aria-hidden="true" />
-      下载所选
+      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+      打包下载
     </Button>
   );
 }
@@ -147,7 +185,7 @@ async function downloadSelected(
   feedback: ReturnType<typeof useFeedback>,
 ) {
   if (ids.length === 0) {
-    feedback.error("请先选择贴纸");
+    feedback.error("请先选择表情包");
     return;
   }
   setDownloading(true);

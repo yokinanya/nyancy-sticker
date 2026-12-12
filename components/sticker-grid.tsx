@@ -16,7 +16,10 @@ const GRID_OVERSCAN_ROWS = 2;
 
 interface Props {
   readonly stickers: readonly Sticker[];
-  readonly onOpen: (sticker: Sticker) => void;
+  readonly onOpen: (sticker: Sticker, options?: { readonly shiftKey?: boolean }) => void;
+  readonly onQuickCopy?: (sticker: Sticker) => void;
+  readonly busyCopyId?: string | null;
+  readonly copiedId?: string | null;
   readonly selectedIds?: ReadonlySet<string>;
   readonly isSelectionMode?: boolean;
 }
@@ -54,6 +57,9 @@ export function StickerGrid(props: Props) {
 function MeasuredStickerGrid({
   stickers,
   onOpen,
+  onQuickCopy,
+  busyCopyId,
+  copiedId,
   selectedIds,
   isSelectionMode = false,
   measurement,
@@ -80,6 +86,9 @@ function MeasuredStickerGrid({
         scrollMargin={measurement.scrollMargin}
         selectedIds={selectedIds}
         onOpen={onOpen}
+        onQuickCopy={onQuickCopy}
+        busyCopyId={busyCopyId}
+        copiedId={copiedId}
       />
     </div>
   );
@@ -127,6 +136,9 @@ function VirtualRows({
   scrollMargin,
   selectedIds,
   onOpen,
+  onQuickCopy,
+  busyCopyId,
+  copiedId,
 }: VirtualRowsProps) {
   return rows.map((row) => {
     const start = row.index * columns;
@@ -141,6 +153,14 @@ function VirtualRows({
             key={sticker.id}
             sticker={sticker}
             onOpen={onOpen}
+            onQuickCopy={onQuickCopy}
+            copyState={
+              busyCopyId === sticker.id
+                ? "busy"
+                : copiedId === sticker.id
+                  ? "copied"
+                  : "idle"
+            }
             isSelectable={isSelectionMode}
             isSelected={selectedIds?.has(sticker.id) ?? false}
             priority={row.index === 0}
@@ -179,5 +199,8 @@ interface VirtualRowsProps {
   readonly rowHeight: number;
   readonly scrollMargin: number;
   readonly selectedIds?: ReadonlySet<string>;
-  readonly onOpen: (sticker: Sticker) => void;
+  readonly onOpen: (sticker: Sticker, options?: { readonly shiftKey?: boolean }) => void;
+  readonly onQuickCopy?: (sticker: Sticker) => void;
+  readonly busyCopyId?: string | null;
+  readonly copiedId?: string | null;
 }

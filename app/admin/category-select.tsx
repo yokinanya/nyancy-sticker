@@ -13,11 +13,19 @@ interface Props {
   categories: readonly SelectOption[];
   value: string;
   name?: string;
+  placeholder?: string;
   onChange?: (value: string) => void;
   triggerClassName?: string;
 }
 
-export function CategorySelect({ categories, value, name, onChange, triggerClassName }: Props) {
+export function CategorySelect({
+  categories,
+  value,
+  name,
+  placeholder,
+  onChange,
+  triggerClassName,
+}: Props) {
   const [localValue, setLocalValue] = useState(value);
   const [query, setQuery] = useState("");
   const selected = onChange ? value : localValue;
@@ -47,7 +55,7 @@ export function CategorySelect({ categories, value, name, onChange, triggerClass
           className={`field-trigger flex min-w-0 items-center gap-2 ${triggerClassName ?? ""}`}
         >
           <Autocomplete.Value className="min-w-0 flex-1 truncate">
-            {selectedCategoryLabel(categories, selected)}
+            {selectedCategoryLabel(categories, selected, placeholder)}
           </Autocomplete.Value>
           <Autocomplete.ClearButton />
         </Autocomplete.Trigger>
@@ -65,7 +73,13 @@ function CategoryOptions(options: {
   return (
     <Autocomplete.Popover className="motion-popover popover-surface min-w-72 p-2">
       <div className="sticky top-0 z-10 bg-content1 pb-2">
-        <Input autoFocus value={options.query} onChange={(event) => options.onQueryChange(event.target.value)} placeholder="搜索..." className="field-control" />
+        <Input
+          autoFocus
+          value={options.query}
+          onChange={(event) => options.onQueryChange(event.target.value)}
+          placeholder="搜索..."
+          className="field-control"
+        />
       </div>
       <Autocomplete.Filter>
         <ListBox>
@@ -87,7 +101,9 @@ function optionLabel(option: SelectOption) {
 function selectedCategoryLabel(
   categories: readonly SelectOption[],
   selected: string,
+  placeholder?: string,
 ): string {
   const option = categories.find((category) => category.id === selected);
-  return option ? optionLabel(option) : selected;
+  if (option) return optionLabel(option);
+  return selected || placeholder || "";
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { categoryIdFor } from "@/lib/category-ids";
 import { categories, characters, stickers } from "@/drizzle/schema";
@@ -275,4 +275,94 @@ export async function deleteCharacter(formData: FormData): Promise<void> {
   if (child) throw new Error(`该角色下还有分类，请先删除子分类：${id}`);
   await db.delete(characters).where(eq(characters.id, id));
   updateCharacterData([id]);
+}
+
+export async function quickUpdateStickerStatus(formData: FormData): Promise<void> {
+  const session = await requireEditor();
+  const id = readText(formData, "id");
+  const status = readStickerStatus(formData);
+  const before = await requireStickerMutationRow(id);
+  const approvalFields =
+    status === "approved"
+      ? { approvedById: session.user.id, approvedAt: new Date(), rejectionReason: null }
+      : { approvedById: null, approvedAt: null, rejectionReason: null };
+
+  await db
+    .update(stickers)
+    .set({ status, ...approvalFields })
+    .where(eq(stickers.id, id));
+
+  updateSingleStickerData({
+    before,
+    nextStatus: status,
+    nextCharacterId: before.characterId,
+  });
+}
+
+export async function reorderCharacter(formData: FormData): Promise<void> {
+  await requireEditor();
+  const id = readText(formData, "characterId");
+  const direction = readDirection(formData);
+  const rows = await db
+    .select({ id: characters.id, sortOrder: characters.sortOrder })
+    .from(characters)
+    .orderBy(asc(characters.sortOrder), asc(characters.id));
+
+  const index = rows.findIndex((row) => row.id === id);
+  const targetIndex = direction === "up" ? index - 1 : index + 1;
+  if (index === -1 || targetIndex < 0 || targetIndex >= rows.length) return;
+
+  const reordered = [...rows];
+  const [moved] = reordered.splice(index, 1);
+  if (!moved) return;
+  reordered.splice(targetIndex, 0, moved);
+
+  await Promise.all(
+    reordered.map((row, idx) =>
+      db
+        .update(characters)
+        .set({ sortOrder: (idx + 1) * 10 })
+        .where(eq(characters.id, row.id)),
+    ),
+  );
+  updateCharacterData(reordered.map((row) => row.id));
+}
+
+export async function reorderCategory(formData: FormData): Promise<void> {
+  await requireEditor();
+  const id = readText(formData, "categoryId");
+  const direction = readDirection(formData);
+  const current = await requireCategory(id);
+  const rows = await db
+    .select({ id: categories.id, sortOrder: categories.sortOrder })
+    .from(categories)
+    .where(eq(categories.characterId, current.characterId))
+    .orderBy(asc(categories.sortOrder), asc(categories.id));
+
+  const index = rows.findIndex((row) => row.id === id);
+  const targetIndex = direction === "up" ? index - 1 : index + 1;
+  if (index === -1 || targetIndex < 0 || targetIndex >= rows.length) return;
+
+  const reordered = [...rows];
+  const [moved] = reordered.splice(index, 1);
+  if (!moved) return;
+  reordered.splice(targetIndex, 0, moved);
+
+  await Promise.all(
+    reordered.map((row, idx) =>
+      db
+        .update(categories)
+        .set({ sortOrder: (idx + 1) * 10 })
+        .where(eq(categories.id, row.id)),
+    ),
+  );
+  updateCategoryData({ characterIds: [current.characterId], countsChanged: false });
+}
+
+function readDirection(formData: FormData): "up" | "down" {
+  const value = readText(formData, "direction");
+  if (value !== "up" && value !== "down") {
+    throw new Error(`无效排序方向：${value}`);
+  }
+  return value;
 }

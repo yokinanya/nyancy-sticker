@@ -24,8 +24,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
-    { media: "(prefers-color-scheme: dark)", color: "#121212" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f6f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0f14" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -69,10 +69,13 @@ export default function RootLayout({
 
 function HeaderFallback() {
   return (
-    <header className="liquid-header sticky top-0 z-40 border-b border-border-subtle">
-      <div className="mx-auto flex h-[57px] w-full max-w-7xl items-center justify-between px-4">
-        <span className="font-semibold tracking-tight">猫猫冲表情站</span>
-        <span className="h-8 w-16 animate-pulse rounded-lg bg-default-100" />
+    <header className="liquid-header sticky top-0 z-40">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-6">
+        <div className="flex items-center gap-2.5">
+          <span className="h-8 w-8 rounded-xl bg-default-200/70" />
+          <span className="font-semibold tracking-tight">猫猫冲表情站</span>
+        </div>
+        <span className="h-9 w-24 animate-pulse rounded-full bg-default-200/70" />
       </div>
     </header>
   );

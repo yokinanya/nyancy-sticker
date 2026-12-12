@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Shuffle } from "lucide-react";
+import { Shuffle, X } from "lucide-react";
 import { addCategory, addCharacter, updateCategory, updateCharacter } from "@/app/admin/actions";
 import { useFeedback } from "@/components/feedback";
-import { Button, Input, ListBox, Modal, Select } from "@/components/ui/heroui-compat";
+import { Button, Input, Modal, SegmentedTabs } from "@/components/ui/heroui-compat";
 import { categoryIdFor, randomCategorySlug } from "@/lib/category-ids";
 import type { CategoryWithCount, CharacterWithCount } from "@/lib/queries/categories";
 import { nextSortOrder } from "@/lib/sort-order";
@@ -12,11 +12,11 @@ import type { CharacterVisibility } from "@/lib/types";
 import { CharacterBackgroundUpload } from "./character-background-upload";
 import type { CategoryDraft, SubmitHandler } from "./category-manager-types";
 
-const VISIBILITY_LABELS: Readonly<Record<CharacterVisibility, string>> = {
-  public: "正常显示",
-  hidden: "隐藏（所有人不可见）",
-  admin_only: "隐藏（仅管理员可见）",
-};
+const VISIBILITY_OPTIONS: readonly { readonly value: CharacterVisibility; readonly label: string }[] = [
+  { value: "public", label: "正常显示" },
+  { value: "admin_only", label: "仅管理员" },
+  { value: "hidden", label: "完全隐藏" },
+];
 
 interface EditorValues {
   readonly id: string;
@@ -76,13 +76,22 @@ interface DialogProps extends EditorProps {
 function EditorDialog(props: DialogProps) {
   return (
     <Modal.Dialog className="motion-panel modal-surface w-full max-w-md">
-      <Modal.CloseTrigger className="motion-press absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-md text-lg leading-none text-default-500 hover:bg-default-100 hover:text-default-800">
-        <span aria-hidden="true">×</span>
+      <Modal.CloseTrigger
+        aria-label="关闭弹窗"
+        className="motion-press ui-focus absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-default-50 text-muted hover:text-foreground"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
       </Modal.CloseTrigger>
-      <Modal.Header><Modal.Heading>{draftTitle(props.draft)}</Modal.Heading></Modal.Header>
-      <Modal.Body><EditorFields {...props} /></Modal.Body>
+      <Modal.Header className="pr-12">
+        <Modal.Heading>{draftTitle(props.draft)}</Modal.Heading>
+      </Modal.Header>
+      <Modal.Body>
+        <EditorFields {...props} />
+      </Modal.Body>
       <Modal.Footer>
-        <Button variant="ghost" onPress={props.onClose} className="motion-press">取消</Button>
+        <Button variant="ghost" onPress={props.onClose} className="motion-press">
+          取消
+        </Button>
         <Button variant="primary" isPending={props.pending} onPress={props.onSave} className="motion-press">
           保存
         </Button>
@@ -93,27 +102,53 @@ function EditorDialog(props: DialogProps) {
 
 function EditorFields(props: DialogProps) {
   const isCharacter = props.draft.mode.includes("character");
+  const previewId = categoryPreviewId(props.draft, props.values.id);
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3.5">
       <IdentityField draft={props.draft} onChange={props.onChange} values={props.values} />
       {props.draft.mode.includes("category") ? (
-        <Field label="分类 ID">
-          <Input value={categoryPreviewId(props.draft, props.values.id)} readOnly className="field-control px-3 font-mono text-xs" />
-        </Field>
+        <div className="grid gap-1">
+          <span className="text-xs font-medium text-muted">分类编号</span>
+          <span className="font-mono text-xs text-foreground/85 tabular-nums">
+            {previewId || "—"}
+          </span>
+        </div>
       ) : null}
       <Field label="显示名">
-        <Input value={props.values.name} onChange={(event) => props.onChange({ name: event.target.value })} className="field-control px-3" />
+        <Input
+          value={props.values.name}
+          onChange={(event) => props.onChange({ name: event.target.value })}
+          className="field-control modal-field"
+        />
       </Field>
       <Field label="排序（越小越靠前）">
-        <Input value={props.values.sortOrder} onChange={(event) => props.onChange({ sortOrder: event.target.value })} type="number" step={1} className="field-control px-3" />
+        <Input
+          value={props.values.sortOrder}
+          onChange={(event) => props.onChange({ sortOrder: event.target.value })}
+          type="number"
+          step={1}
+          className="field-control modal-field tabular-nums"
+        />
       </Field>
       {isCharacter ? <CharacterFields {...props} /> : null}
     </div>
   );
 }
 
-function IdentityField({ draft, onChange, values }: Pick<DialogProps, "draft" | "onChange" | "values">) {
+function IdentityField({
+  draft,
+  onChange,
+  values,
+}: Pick<DialogProps, "draft" | "onChange" | "values">) {
   const isCharacter = draft.mode.includes("character");
+  if (draft.mode === "edit-character") {
+    return (
+      <div className="grid gap-1">
+        <span className="text-xs font-medium text-muted">角色编号</span>
+        <span className="font-mono text-xs text-foreground/85">{values.id}</span>
+      </div>
+    );
+  }
   return (
     <Field label={isCharacter ? "角色 ID" : "分类短名（slug）"}>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -121,12 +156,17 @@ function IdentityField({ draft, onChange, values }: Pick<DialogProps, "draft" | 
           value={values.id}
           onChange={(event) => onChange({ id: event.target.value })}
           placeholder={isCharacter ? "角色 ID" : "分类短名"}
-          disabled={draft.mode === "edit-character"}
-          className="field-control px-3"
+          className="field-control modal-field"
         />
         {draft.mode === "add-category" ? (
-          <Button type="button" variant="soft" onPress={() => onChange({ id: randomCategorySlug() })} className="motion-press">
-            <Shuffle className="h-4 w-4" aria-hidden="true" />随机
+          <Button
+            type="button"
+            variant="soft"
+            onPress={() => onChange({ id: randomCategorySlug() })}
+            className="motion-press"
+          >
+            <Shuffle className="h-4 w-4" aria-hidden="true" />
+            随机
           </Button>
         ) : null}
       </div>
@@ -137,9 +177,19 @@ function IdentityField({ draft, onChange, values }: Pick<DialogProps, "draft" | 
 function CharacterFields(props: DialogProps) {
   return (
     <>
-      <Field label="显示"><VisibilitySelect value={props.values.visibility} onChange={(visibility) => props.onChange({ visibility })} /></Field>
+      <Field label="可见范围">
+        <VisibilitySelect
+          value={props.values.visibility}
+          onChange={(visibility) => props.onChange({ visibility })}
+        />
+      </Field>
       <Field label="首页背景图 URL">
-        <Input value={props.values.backgroundImageUrl} onChange={(event) => props.onChange({ backgroundImageUrl: event.target.value })} placeholder="https://..." className="field-control px-3" />
+        <Input
+          value={props.values.backgroundImageUrl}
+          onChange={(event) => props.onChange({ backgroundImageUrl: event.target.value })}
+          placeholder="https://..."
+          className="field-control modal-field"
+        />
       </Field>
       <CharacterBackgroundUpload
         characterId={props.values.id}
@@ -152,20 +202,21 @@ function CharacterFields(props: DialogProps) {
   );
 }
 
-function VisibilitySelect({ onChange, value }: { readonly onChange: (value: CharacterVisibility) => void; readonly value: CharacterVisibility }) {
+function VisibilitySelect({
+  onChange,
+  value,
+}: {
+  readonly onChange: (value: CharacterVisibility) => void;
+  readonly value: CharacterVisibility;
+}) {
   return (
-    <Select selectedKey={value} onSelectionChange={(key) => onChange(String(key) as CharacterVisibility)}>
-      <Select.Trigger aria-label="角色显示状态" className="field-trigger modal-field bg-content1">
-        <Select.Value>{VISIBILITY_LABELS[value]}</Select.Value><Select.Indicator />
-      </Select.Trigger>
-      <Select.Popover className="motion-popover popover-surface max-h-56 overflow-auto">
-        <ListBox>
-          <ListBox.Item id="public" className="listbox-option">正常显示</ListBox.Item>
-          <ListBox.Item id="hidden" className="listbox-option">隐藏（所有人不可见）</ListBox.Item>
-          <ListBox.Item id="admin_only" className="listbox-option">隐藏（仅管理员可见）</ListBox.Item>
-        </ListBox>
-      </Select.Popover>
-    </Select>
+    <SegmentedTabs
+      ariaLabel="角色显示状态"
+      value={value}
+      onChange={onChange}
+      options={VISIBILITY_OPTIONS}
+      className="w-full [&>button]:flex-1"
+    />
   );
 }
 
@@ -185,7 +236,11 @@ function initialId(draft: CategoryDraft) {
   return "";
 }
 
-function initialSortOrder(draft: CategoryDraft, characters: readonly CharacterWithCount[], categories: readonly CategoryWithCount[]) {
+function initialSortOrder(
+  draft: CategoryDraft,
+  characters: readonly CharacterWithCount[],
+  categories: readonly CategoryWithCount[],
+) {
   if (draft.mode === "edit-character") return String(draft.character.sortOrder);
   if (draft.mode === "edit-category") return String(draft.category.sortOrder);
   if (draft.mode === "add-category") {
@@ -196,7 +251,9 @@ function initialSortOrder(draft: CategoryDraft, characters: readonly CharacterWi
 
 function categoryPreviewId(draft: CategoryDraft, slug: string): string {
   if (draft.mode === "edit-category") return draft.category.id;
-  if (draft.mode === "add-category" && slug.trim()) return categoryIdFor(draft.character.id, slug.trim());
+  if (draft.mode === "add-category" && slug.trim()) {
+    return categoryIdFor(draft.character.id, slug.trim());
+  }
   return "";
 }
 
@@ -234,5 +291,10 @@ function draftTitle(draft: CategoryDraft) {
 }
 
 function Field({ children, label }: { readonly children: ReactNode; readonly label: string }) {
-  return <div className="grid gap-1"><label className="text-xs text-default-500">{label}</label>{children}</div>;
+  return (
+    <div className="grid gap-1.5">
+      <label className="text-xs font-medium text-muted">{label}</label>
+      {children}
+    </div>
+  );
 }

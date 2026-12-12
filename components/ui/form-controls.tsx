@@ -7,22 +7,28 @@ import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputH
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "ui-focus inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50",
+  "ui-focus inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border text-sm font-medium transition-[transform,opacity,background-color,border-color,color] duration-120 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        primary: "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
-        secondary: "border-secondary bg-secondary text-secondary-foreground hover:bg-secondary/90",
-        ghost: "border-default-200 bg-transparent hover:bg-default-100",
-        soft: "border-default-200 bg-default-100 text-default-700 hover:bg-default-200",
+        primary:
+          "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
+        secondary:
+          "border-secondary bg-secondary text-secondary-foreground hover:bg-secondary/90",
+        ghost:
+          "border-transparent bg-transparent text-foreground/85 hover:bg-default-100 hover:text-foreground",
+        soft:
+          "border-border-subtle bg-default-50 text-foreground hover:border-default-300 hover:bg-default-100",
+        danger:
+          "border-danger/35 bg-danger/10 text-danger hover:border-danger/55 hover:bg-danger/15",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
-        md: "h-10 px-4",
-        lg: "h-11 px-5 text-base",
+        sm: "h-8 rounded-lg px-3 text-xs",
+        md: "h-9 px-3.5 text-sm",
+        lg: "h-10 px-5 text-sm font-semibold",
       },
       isIconOnly: {
-        true: "h-10 w-10 p-0",
+        true: "h-9 w-9 p-0",
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },
@@ -78,17 +84,17 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   },
 );
 
-const chipVariants = cva("inline-flex items-center rounded-full border font-medium", {
+const chipVariants = cva("inline-flex items-center rounded-md border font-medium tabular-nums", {
   variants: {
     variant: {
-      primary: "border-primary/30 bg-primary/10 text-primary",
-      secondary: "border-secondary/30 bg-secondary/10 text-secondary",
-      soft: "border-default-200 bg-default-100 text-default-600",
-      surface: "border-default-200 bg-content1 text-default-700",
+      primary: "border-primary/30 bg-primary/12 text-primary",
+      secondary: "border-secondary/30 bg-secondary/12 text-secondary",
+      soft: "border-border-subtle/70 bg-surface-muted/80 text-default-600",
+      surface: "border-[var(--glass-border)] bg-[var(--glass-field-bg)] text-foreground/90",
     },
     size: {
-      sm: "px-2 py-0.5 text-[11px]",
-      md: "px-2.5 py-1 text-xs",
+      sm: "px-2.5 py-0.5 text-[11px]",
+      md: "px-3 py-1 text-xs",
     },
   },
   defaultVariants: { variant: "soft", size: "md" },
@@ -120,8 +126,11 @@ export function ProgressBar({
 }) {
   const width = `${Math.min(100, Math.max(0, (value / maxValue) * 100))}%`;
   return (
-    <div className={cn("h-2 overflow-hidden rounded-full bg-default-100", className)}>
-      <div className="h-full rounded-full bg-primary transition-[width]" style={{ width }} />
+    <div className={cn("h-2 overflow-hidden rounded-full bg-default-200/70", className)}>
+      <div
+        className="h-full rounded-full bg-gradient-to-r from-primary to-secondary transition-[width] duration-300"
+        style={{ width }}
+      />
     </div>
   );
 }

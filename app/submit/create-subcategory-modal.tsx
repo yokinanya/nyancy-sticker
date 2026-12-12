@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Shuffle } from "lucide-react";
+import { Shuffle, X } from "lucide-react";
 import { Button, Input, Modal } from "@/components/ui/heroui-compat";
 import { useFeedback } from "@/components/feedback";
 import { categoryIdFor, randomCategorySlug } from "@/lib/category-ids";
@@ -52,25 +52,28 @@ export function CreateSubcategoryModal({ characterId, parentName, onClose, onCre
     <Modal>
       <Modal.Backdrop isOpen onOpenChange={(open) => !open && onClose()}>
         <Modal.Container>
-          <Modal.Dialog className={`motion-panel modal-surface w-full max-w-md ${error ? "motion-shake" : ""}`}>
-            <Modal.CloseTrigger className="motion-press absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-md text-lg leading-none text-default-500 hover:bg-default-100 hover:text-default-800">
-              <span aria-hidden="true">
-                ×
-              </span>
+          <Modal.Dialog
+            className={`motion-panel modal-surface w-full max-w-md ${error ? "motion-shake" : ""}`}
+          >
+            <Modal.CloseTrigger
+              aria-label="关闭弹窗"
+              className="motion-press ui-focus absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-default-50 text-muted hover:text-foreground"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
             </Modal.CloseTrigger>
-            <Modal.Header>
+            <Modal.Header className="pr-12">
               <Modal.Heading>在「{parentName}」下新建子分类</Modal.Heading>
             </Modal.Header>
             <Modal.Body>
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs text-default-500">分类短名（slug）</label>
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-muted">分类短名（slug）</label>
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <Input
                       value={id}
                       onChange={(e) => setId(e.target.value)}
                       placeholder="例如：2026 或 daily"
-                      className="field-control bg-content1 px-3"
+                      className="field-control modal-field"
                     />
                     <Button
                       type="button"
@@ -82,26 +85,25 @@ export function CreateSubcategoryModal({ characterId, parentName, onClose, onCre
                       随机
                     </Button>
                   </div>
-                  <span className="text-[10px] text-default-400">
-                    字母数字下划线短横线，长度 2-32。同一角色下不能重复。
+                  <span className="text-xs text-muted">
+                    2–32 位字母、数字、下划线或短横线，同一角色下不可重复。
                   </span>
                 </div>
+
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs text-default-500">分类 ID</label>
-                  <Input
-                    value={previewId}
-                    readOnly
-                    placeholder={`${characterId}_...`}
-                    className="field-control bg-content1 px-3 font-mono text-xs"
-                  />
+                  <span className="text-xs font-medium text-muted">生成的分类编号</span>
+                  <span className="font-mono text-xs text-foreground/85 tabular-nums">
+                    {previewId || `${characterId}_...`}
+                  </span>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs text-default-500">分类显示名</label>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-muted">分类显示名</label>
                   <Input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="例如：2026 或 日常"
-                    className="field-control bg-content1 px-3"
+                    className="field-control modal-field"
                   />
                 </div>
                 {error ? <p className="text-sm text-danger">{error}</p> : null}

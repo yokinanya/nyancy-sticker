@@ -1,7 +1,8 @@
 "use client";
 
+import { CloudUpload, Plus } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button, ListBox, Select } from "@/components/ui/heroui-compat";
+import { Button, ListBox, SegmentedTabs, Select } from "@/components/ui/heroui-compat";
 import { selectedOptionLabel } from "@/lib/option-label";
 import type { Category, CharacterRef } from "@/lib/types";
 import type { UploadMode } from "./types";
@@ -36,13 +37,13 @@ export function UploadConfiguration(options: ConfigurationProps) {
     })),
   ];
   return (
-    <section className="admin-panel flex flex-col gap-3 p-4">
+    <section className="surface flex flex-col gap-4 p-5">
       <CategoryConfiguration options={options} categoryOptions={categoryOptions} />
       <Field label="上传方式">
-        <PlainSelect
+        <SegmentedTabs
           ariaLabel="上传方式"
           value={options.uploadMode}
-          onChange={(value) => options.onUploadModeChange(value as UploadMode)}
+          onChange={options.onUploadModeChange}
           options={UPLOAD_MODE_OPTIONS}
         />
       </Field>
@@ -50,7 +51,10 @@ export function UploadConfiguration(options: ConfigurationProps) {
   );
 }
 
-function CategoryConfiguration({ options, categoryOptions }: {
+function CategoryConfiguration({
+  options,
+  categoryOptions,
+}: {
   readonly options: ConfigurationProps;
   readonly categoryOptions: readonly { value: string; label: string }[];
 }) {
@@ -58,12 +62,30 @@ function CategoryConfiguration({ options, categoryOptions }: {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
       <Field label="角色" className="col-span-2 md:col-span-1">
-        <PlainSelect ariaLabel="角色" value={options.character} onChange={options.onCharacterChange} options={characterOptions} />
+        <PlainSelect
+          ariaLabel="角色"
+          value={options.character}
+          onChange={options.onCharacterChange}
+          options={characterOptions}
+        />
       </Field>
       <Field label="子分类">
-        <PlainSelect ariaLabel="子分类" value={options.subCategory || "__placeholder"} onChange={(value) => options.onSubCategoryChange(value === "__placeholder" ? "" : value)} options={categoryOptions} />
+        <PlainSelect
+          ariaLabel="子分类"
+          value={options.subCategory || "__placeholder"}
+          onChange={(value) => options.onSubCategoryChange(value === "__placeholder" ? "" : value)}
+          options={categoryOptions}
+        />
       </Field>
-      <Button variant="ghost" isDisabled={!options.canCreateSubcategory} onPress={options.onCreateSubcategory} className="self-end md:min-w-24">+ 新建</Button>
+      <Button
+        variant="soft"
+        isDisabled={!options.canCreateSubcategory}
+        onPress={options.onCreateSubcategory}
+        className="motion-press h-[42px] self-end md:min-w-24"
+      >
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        新建
+      </Button>
     </div>
   );
 }
@@ -93,18 +115,32 @@ export function UploadDropArea(options: {
         options.setDragOver(false);
         void options.onDropFiles(event.dataTransfer);
       }}
-      className={`dropzone-feedback ui-focus flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed bg-content1 ${
-        options.hasItems ? "p-4" : "p-10"
-      } transition ${
+      className={`dropzone-feedback surface ui-focus flex cursor-pointer flex-col items-center justify-center gap-2.5 border-2 border-dashed ${
+        options.hasItems ? "px-5 py-6" : "px-6 py-12"
+      } ${
         options.dragOver
-          ? "border-primary bg-primary/5"
-          : "border-default-300 hover:border-default-400"
+          ? "border-primary bg-primary/10 shadow-[0_0_0_4px_rgb(var(--primary)/0.14)]"
+          : "border-[var(--glass-border)] hover:border-primary/50"
       }`}
     >
-      <div className="text-sm text-default-500">
-        {options.hasItems
-          ? "点击或拖入继续添加"
-          : "点击选择文件，或拖拽图片/目录到此处（支持多张）"}
+      <span
+        className={`flex h-12 w-12 items-center justify-center rounded-2xl border transition ${
+          options.dragOver
+            ? "border-primary/40 bg-primary/15 text-primary"
+            : "border-[var(--glass-border)] bg-[var(--glass-field-bg)] text-muted"
+        }`}
+      >
+        <CloudUpload className="h-6 w-6" aria-hidden="true" />
+      </span>
+      <div className="text-center">
+        <p className="text-sm font-medium text-foreground">
+          {options.hasItems
+            ? "点击或拖入继续添加图片"
+            : "点击选择图片，或拖拽图片 / 文件夹到此处"}
+        </p>
+        <p className="mt-1 text-xs text-muted">
+          支持 PNG、JPG、GIF、WebP 批量导入，也可直接粘贴剪贴板截图
+        </p>
       </div>
     </div>
   );
@@ -123,9 +159,7 @@ function PlainSelect(options: {
       onSelectionChange={(key) => options.onChange(String(key))}
     >
       <Select.Trigger className="field-trigger">
-        <Select.Value>
-          {selectedOptionLabel(options.options, options.value)}
-        </Select.Value>
+        <Select.Value>{selectedOptionLabel(options.options, options.value)}</Select.Value>
         <Select.Indicator />
       </Select.Trigger>
       <Select.Popover className="motion-popover popover-surface">
@@ -151,8 +185,8 @@ function Field({
   readonly className?: string;
 }) {
   return (
-    <div className={`flex flex-col gap-1${className ? ` ${className}` : ""}`}>
-      <label className="text-xs text-default-500">{label}</label>
+    <div className={`flex flex-col gap-1.5${className ? ` ${className}` : ""}`}>
+      <label className="text-xs font-medium text-muted">{label}</label>
       {children}
     </div>
   );

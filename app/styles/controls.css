@@ -1,44 +1,41 @@
 .ui-focus {
   outline: 2px solid transparent;
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .ui-focus:focus-visible {
   border-color: rgb(var(--primary));
-  outline-color: rgb(var(--primary) / 0.34);
-  box-shadow: 0 0 0 4px rgb(var(--primary) / 0.12);
+  outline-color: rgb(var(--primary) / 0.35);
 }
 
 .field-control,
 .field-trigger,
 .admin-input {
-  min-height: 2.5rem;
+  min-height: 2.375rem;
   width: 100%;
-  border-radius: 0.5rem;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-field-bg);
+  border-radius: var(--radius-control);
+  border: 1px solid rgb(var(--border-subtle));
+  background: rgb(var(--default-50));
   padding-inline: 0.75rem;
   font-size: 0.875rem;
+  color: rgb(var(--foreground));
   outline: 2px solid transparent;
-  outline-offset: 3px;
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    inset 0 0 0 1px var(--glass-border-muted),
-    0 1px 2px rgb(15 23 42 / 0.04);
-  backdrop-filter: blur(calc(var(--glass-blur) * 0.65)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.65)) saturate(var(--glass-saturate));
+  outline-offset: 1px;
   transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease,
-    outline-color 160ms ease;
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.field-control::placeholder,
+.admin-input::placeholder {
+  color: rgb(var(--muted) / 0.8);
 }
 
 .field-control:hover,
 .field-trigger:hover,
 .admin-input:hover {
-  border-color: rgb(var(--primary) / 0.24);
-  background: var(--glass-raised-bg);
+  border-color: rgb(var(--default-300));
+  background: rgb(var(--surface));
 }
 
 .field-control:focus,
@@ -49,8 +46,8 @@
 .admin-input:focus,
 .admin-input:focus-visible {
   border-color: rgb(var(--primary));
-  outline-color: rgb(var(--primary) / 0.34);
-  box-shadow: 0 0 0 4px rgb(var(--primary) / 0.12);
+  background: rgb(var(--surface));
+  outline-color: rgb(var(--primary) / 0.25);
 }
 
 .field-trigger > span {
@@ -64,9 +61,6 @@
 .modal-field:focus,
 .modal-field:focus-visible,
 .modal-field:focus-within {
-  outline-color: transparent;
-  outline-offset: 0;
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--primary)),
-    0 0 0 2px rgb(var(--primary) / 0.14);
+  outline-color: rgb(var(--primary) / 0.25);
+  border-color: rgb(var(--primary));
 }

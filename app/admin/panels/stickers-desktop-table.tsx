@@ -35,7 +35,7 @@ export function StickersDesktopTable({
   sort,
 }: Props) {
   return (
-    <div className="desktop-table-wrap overflow-x-auto rounded-lg border border-border-subtle bg-surface/80 shadow-sm">
+    <div className="desktop-table-wrap admin-panel overflow-x-auto">
       <table className="w-full min-w-[980px] text-left text-sm">
         <StickerTableHead
           categories={categories}
@@ -65,9 +65,9 @@ function StickerTableHead({
   sort,
 }: Props) {
   return (
-    <thead className="border-b border-border-subtle bg-surface-muted/70 text-xs text-default-500">
+    <thead className="border-b border-[var(--glass-border-muted)] bg-surface-muted/45 text-xs text-muted">
       <tr>
-        <th className="w-10 p-3">
+        <th className="w-10 px-4 py-3">
           <Checkbox
             aria-label="全选"
             isSelected={items.length > 0 && items.every((item) => selectedSet.has(item.id))}
@@ -78,7 +78,7 @@ function StickerTableHead({
             </Checkbox.Control>
           </Checkbox>
         </th>
-        <th className="p-3">预览</th>
+        <th className="p-3 font-medium">预览</th>
         <NameHeader filters={filters} onApplyFilter={onApplyFilter} onSort={onSort} sort={sort} />
         <CategoryHeader
           categories={categories}
@@ -88,10 +88,10 @@ function StickerTableHead({
           onSort={onSort}
           sort={sort}
         />
-        <th className="p-3">标签</th>
+        <th className="p-3 font-medium">标签</th>
         <StatusHeader filters={filters} onApplyFilter={onApplyFilter} onSort={onSort} sort={sort} />
         <SubmitterHeader filters={filters} onApplyFilter={onApplyFilter} onSort={onSort} sort={sort} />
-        <th className="p-3">操作</th>
+        <th className="p-3 font-medium">操作</th>
       </tr>
     </thead>
   );
@@ -99,7 +99,7 @@ function StickerTableHead({
 
 function NameHeader({ filters, onApplyFilter, onSort, sort }: HeaderProps) {
   return (
-    <FilterHeader active={!!filters.q} asc="name" desc="name-desc" label="名字" onSort={onSort} sort={sort}>
+    <FilterHeader active={!!filters.q} asc="name" desc="name-desc" label="名称" onSort={onSort} sort={sort}>
       {(close) => (
         <TextFilterContent
           filterKey="q"
@@ -112,7 +112,14 @@ function NameHeader({ filters, onApplyFilter, onSort, sort }: HeaderProps) {
   );
 }
 
-function CategoryHeader({ categories, characters, filters, onApplyFilter, onSort, sort }: HeaderProps & {
+function CategoryHeader({
+  categories,
+  characters,
+  filters,
+  onApplyFilter,
+  onSort,
+  sort,
+}: HeaderProps & {
   categories: readonly Category[];
   characters: readonly Character[];
 }) {
