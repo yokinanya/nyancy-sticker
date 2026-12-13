@@ -243,7 +243,7 @@ function StickerImage({
         fill
         sizes="320px"
         className="object-contain p-5"
-        unoptimized={isGif}
+        unoptimized
         priority
       />
     </div>
